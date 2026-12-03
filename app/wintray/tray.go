@@ -300,12 +300,12 @@ func (t *winTray) addOrUpdateMenuItem(menuItemId uint32, parentId uint32, title 
 		mi.State |= MFS_DISABLED
 	}
 
-	var res uintptr
 	t.muMenus.RLock()
 	menu := t.menus[parentId]
 	t.muMenus.RUnlock()
 	if t.getVisibleItemIndex(parentId, menuItemId) != -1 {
-		// We set the menu item info based on the menuID
+		// The item is already in the menu. Update it in place; inserting
+		// again stacks a duplicate each time the tray icon is clicked.
 		boolRet, _, err := pSetMenuItemInfo.Call(
 			uintptr(menu),
 			uintptr(menuItemId),
@@ -315,38 +315,40 @@ func (t *winTray) addOrUpdateMenuItem(menuItemId uint32, parentId uint32, title 
 		if boolRet == 0 {
 			return fmt.Errorf("failed to set menu item: %w", err)
 		}
+		return nil
 	}
 
-	if res == 0 {
-		// Menu item does not already exist, create it
-		t.muMenus.RLock()
-		submenu, exists := t.menus[menuItemId]
-		t.muMenus.RUnlock()
-		if exists {
-			mi.Mask |= MIIM_SUBMENU
-			mi.SubMenu = submenu
-		}
-		t.addToVisibleItems(parentId, menuItemId)
-		position := t.getVisibleItemIndex(parentId, menuItemId)
-		res, _, err = pInsertMenuItem.Call(
-			uintptr(menu),
-			uintptr(position),
-			1,
-			uintptr(unsafe.Pointer(&mi)),
-		)
-		if res == 0 {
-			t.delFromVisibleItems(parentId, menuItemId)
-			return err
-		}
-		t.muMenuOf.Lock()
-		t.menuOf[menuItemId] = menu
-		t.muMenuOf.Unlock()
+	t.muMenus.RLock()
+	submenu, exists := t.menus[menuItemId]
+	t.muMenus.RUnlock()
+	if exists {
+		mi.Mask |= MIIM_SUBMENU
+		mi.SubMenu = submenu
 	}
+	t.addToVisibleItems(parentId, menuItemId)
+	position := t.getVisibleItemIndex(parentId, menuItemId)
+	res, _, err := pInsertMenuItem.Call(
+		uintptr(menu),
+		uintptr(position),
+		1,
+		uintptr(unsafe.Pointer(&mi)),
+	)
+	if res == 0 {
+		t.delFromVisibleItems(parentId, menuItemId)
+		return err
+	}
+	t.muMenuOf.Lock()
+	t.menuOf[menuItemId] = menu
+	t.muMenuOf.Unlock()
 
 	return nil
 }
 
 func (t *winTray) addSeparatorMenuItem(menuItemId, parentId uint32) error {
+	if t.getVisibleItemIndex(parentId, menuItemId) != -1 {
+		return nil
+	}
+
 	mi := menuItemInfo{
 		Mask: MIIM_FTYPE | MIIM_ID | MIIM_STATE,
 		Type: MFT_SEPARATOR,
@@ -415,13 +417,15 @@ func (t *winTray) delFromVisibleItems(parent, val uint32) {
 func (t *winTray) addToVisibleItems(parent, val uint32) {
 	t.muVisibleItems.Lock()
 	defer t.muVisibleItems.Unlock()
-	if visibleItems, exists := t.visibleItems[parent]; !exists {
-		t.visibleItems[parent] = []uint32{val}
-	} else {
-		newvisible := append(visibleItems, val)
-		sort.Slice(newvisible, func(i, j int) bool { return newvisible[i] < newvisible[j] })
-		t.visibleItems[parent] = newvisible
+	visibleItems := t.visibleItems[parent]
+	for _, item := range visibleItems {
+		if item == val {
+			return
+		}
 	}
+	visibleItems = append(visibleItems, val)
+	sort.Slice(visibleItems, func(i, j int) bool { return visibleItems[i] < visibleItems[j] })
+	t.visibleItems[parent] = visibleItems
 }
 
 func (t *winTray) getVisibleItemIndex(parent, val uint32) int {
