@@ -58,11 +58,19 @@ func (t *winTray) initMenus() error {
 }
 
 func (t *winTray) removeMenuItem(menuItemID uint32) error {
+	// Auth refresh runs on every tray click and asks to drop items that are
+	// already absent. Treat that as success so the other section can update.
+	if t.getVisibleItemIndex(0, menuItemID) == -1 {
+		return nil
+	}
+
 	t.muMenus.RLock()
 	menu := t.menus[0]
 	t.muMenus.RUnlock()
 
-	ret, _, err := pDeleteMenu.Call(uintptr(menu), uintptr(MF_BYCOMMAND), uintptr(menuItemID))
+	// DeleteMenu(hMenu, uPosition, uFlags). MF_BYCOMMAND matches uPosition
+	// against the item ID; swapping the two arguments deletes command 0.
+	ret, _, err := pDeleteMenu.Call(uintptr(menu), uintptr(menuItemID), uintptr(MF_BYCOMMAND))
 	if ret == 0 {
 		return fmt.Errorf("failed to delete menu item %d: %w", menuItemID, err)
 	}
