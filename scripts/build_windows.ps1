@@ -169,15 +169,13 @@ function compileAppResources {
         [string]$arch
     )
 
-    $compiler = findWindowsResourceCompiler $arch
-    if (-not $compiler) {
-        Write-Output "ERROR: windres was not found. Install llvm-mingw or MSYS2 so the Windows app can embed susan.ico."
-        exit 1
-    }
-
     $rcFile = Join-Path $script:SRC_DIR "app\ollama.rc"
     $iconFile = Join-Path $script:SRC_DIR "app\assets\susan.ico"
     $outFile = Join-Path $script:SRC_DIR "app\cmd\app\resource_windows_${arch}.syso"
+    # Compile into a sibling temp file first so a failed run can never leave a
+    # partial output (or a stale resource from a previous build) for go build
+    # to link silently.
+    $tmpFile = "${outFile}.tmp"
     if (-not (Test-Path $rcFile)) {
         Write-Output "ERROR: missing $rcFile"
         exit 1
@@ -187,31 +185,102 @@ function compileAppResources {
         exit 1
     }
 
-    $windresArgs = @("-i", "ollama.rc", "-O", "coff", "-o", "cmd\app\resource_windows_${arch}.syso")
-    if ($arch -eq "arm64") {
-        $compilerVersion = & $compiler --version
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        # LLVM windres expects a target triple; GNU windres expects a BFD target.
-        $target = if ($compilerVersion -match "LLVM") { "aarch64-w64-mingw32" } else { "pe-aarch64-little" }
-        $windresArgs = @("-F", $target) + $windresArgs
-    }
+    Remove-Item $tmpFile -ErrorAction SilentlyContinue
+    $compiled = $false
 
-    Write-Output "Compiling app resources with $compiler for $arch"
-    Push-Location (Join-Path $script:SRC_DIR "app")
-    try {
-        & $compiler @windresArgs
-        if ($LASTEXITCODE -ne 0) {
-            Write-Output "ERROR: failed to compile app/ollama.rc into $outFile"
-            exit $LASTEXITCODE
+    $compiler = findWindowsResourceCompiler $arch
+    if ($compiler) {
+        $windresArgs = @("-i", "ollama.rc", "-O", "coff", "-o", "cmd\app\resource_windows_${arch}.syso.tmp")
+        if ($arch -eq "arm64") {
+            $compilerVersion = & $compiler --version
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # LLVM windres expects a target triple; GNU windres expects a BFD target.
+            $target = if ($compilerVersion -match "LLVM") { "aarch64-w64-mingw32" } else { "pe-aarch64-little" }
+            $windresArgs = @("-F", $target) + $windresArgs
         }
-    } finally {
-        Pop-Location
+
+        Write-Output "Compiling app resources with $compiler for $arch"
+        Push-Location (Join-Path $script:SRC_DIR "app")
+        try {
+            & $compiler @windresArgs
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $tmpFile)) {
+                $compiled = $true
+            } else {
+                Write-Output "WARNING: $compiler failed on app/ollama.rc; trying the Go resource compiler"
+            }
+        } finally {
+            Pop-Location
+            if (-not $compiled) {
+                Remove-Item $tmpFile -ErrorAction SilentlyContinue
+            }
+        }
     }
 
-    if (-not (Test-Path $outFile)) {
-        Write-Output "ERROR: resource compiler did not produce $outFile"
-        exit 1
+    # Fallback: goversioninfo is a pure-Go resource compiler, so machines
+    # without windres/llvm-windres (plain MSVC, CI agents) can still embed
+    # the icon and version info. v1.7.0 emits both AMD64 and ARM64 COFF
+    # objects, so this also covers arm64 when windres is missing or fails.
+    if (-not $compiled) {
+        Write-Output "Falling back to goversioninfo for app resources"
+        $versionInfo = @{
+            FixedFileInfo = @{
+                FileVersion     = @{ Major = 0; Minor = 0; Patch = 0; Build = 0 }
+                ProductVersion  = @{ Major = 0; Minor = 0; Patch = 0; Build = 0 }
+                FileFlagsMask   = "3f"
+                FileFlags       = "00"
+                FileOS          = "040004"
+                FileType        = "01"
+                FileSubType     = "00"
+            }
+            StringFileInfo = @{
+                FileDescription  = "Susan"
+                InternalName     = "Susan"
+                OriginalFilename = "susan app.exe"
+                ProductName      = "Susan"
+            }
+            VarFileInfo = @{
+                Translation = @{ LangID = "0409"; CharsetID = "04B0" }
+            }
+            IconPath = "assets\susan.ico"
+        } | ConvertTo-Json -Depth 10
+
+        # Write without BOM; goversioninfo's JSON parser rejects it.
+        $jsonFile = Join-Path $env:TEMP "susan-versioninfo-$arch.json"
+        [System.IO.File]::WriteAllText($jsonFile, $versionInfo, [System.Text.UTF8Encoding]::new($false))
+
+        # Avoid array splatting: Windows PowerShell 5.1 can mangle it when
+        # calling native executables (a single-element array was observed to
+        # arrive character-by-character, so "-64" became "- 6 4").
+        Push-Location (Join-Path $script:SRC_DIR "app")
+        try {
+            if ($arch -eq "arm64" -or $arch -eq "arm") {
+                & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 -arm $jsonFile
+            } else {
+                & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 $jsonFile
+            }
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $tmpFile)) {
+                $compiled = $true
+            }
+        } finally {
+            Pop-Location
+            if (-not $compiled) {
+                Remove-Item $tmpFile -ErrorAction SilentlyContinue
+            }
+        }
     }
+
+    if ($compiled) {
+        Remove-Item $outFile -ErrorAction SilentlyContinue
+        Move-Item $tmpFile $outFile
+        return
+    }
+
+    # Never continue without resources (and never keep a stale .syso around):
+    # go build would silently link resources left over from an earlier build,
+    # or produce an exe without icon and version info.
+    Remove-Item $outFile -ErrorAction SilentlyContinue
+    Write-Output "ERROR: failed to compile app/ollama.rc into $outFile; no usable Windows resource compiler (windres/llvm-windres/goversioninfo)"
+    exit 1
 }
 
 function msvcArchName {
@@ -392,9 +461,15 @@ function checkEnv {
         $script:HIP_PATH=$script:HIP_PATH_V6
     }
     
-    $inoSetup=(get-item "C:\Program Files*\Inno Setup*\")
-    if ($inoSetup.length -gt 0) {
-        $script:INNO_SETUP_DIR=$inoSetup[0]
+    # INNO_SETUP_DIR overrides the default search, e.g. a custom install
+    # location like D:\softwares\InnoSetup7 (directory that contains ISCC.exe).
+    if ($null -ne $env:INNO_SETUP_DIR) {
+        $script:INNO_SETUP_DIR=$env:INNO_SETUP_DIR
+    } else {
+        $inoSetup=(get-item "C:\Program Files*\Inno Setup*\")
+        if ($inoSetup.length -gt 0) {
+            $script:INNO_SETUP_DIR=$inoSetup[0]
+        }
     }
 
     $script:DIST_DIR="${script:SRC_DIR}\dist\windows-${script:TARGET_ARCH}"
