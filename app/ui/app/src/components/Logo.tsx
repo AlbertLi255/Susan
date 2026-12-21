@@ -19,7 +19,7 @@ export default function Logo({
           <div className="absolute inset-0 rounded-full bg-white" />
         )}
         <img
-          src="/susan.png"
+          src="/susan.svg"
           width={size}
           height={size}
           alt="Susan"
