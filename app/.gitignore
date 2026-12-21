@@ -1,4 +1,5 @@
 ollama.syso
+cmd/app/*.syso
 *.crt
 *.exe
 /app/app

@@ -1,5 +1,7 @@
 #include <winver.h>
 
+1 ICON "assets\\susan.ico"
+
 VS_VERSION_INFO VERSIONINFO
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG

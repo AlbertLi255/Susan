@@ -55,6 +55,7 @@ RestartIfNeededByRun=no
 
 ; https://jrsoftware.org/ishelp/index.php?topic=setup_wizardimagefile
 WizardSmallImageFile=.\assets\setup.bmp
+WizardImageAlphaFormat=defined
 
 ; Ollama requires Windows 10 22H2 or newer for proper unicode rendering
 ; TODO: consider setting this to 10.0.19045
@@ -161,7 +162,7 @@ Root: HKCU; Subkey: "Environment"; \
 ; Register susan:// URL protocol
 Root: HKCU; Subkey: "Software\Classes\susan"; ValueType: string; ValueName: ""; ValueData: "URL:Susan Protocol"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\susan"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\susan\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" "%1""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\susan\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
 
 [Code]
 

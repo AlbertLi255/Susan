@@ -109,6 +109,111 @@ function findWindowsCPUCompiler {
     return $null
 }
 
+function findWindowsResourceCompiler {
+    param([string]$Arch)
+
+    $names = @()
+    if ($Arch -eq "arm64") {
+        $names = @(
+            "aarch64-w64-mingw32-windres.exe",
+            "llvm-windres.exe",
+            "windres.exe"
+        )
+    } else {
+        $names = @(
+            "windres.exe",
+            "llvm-windres.exe",
+            "x86_64-w64-mingw32-windres.exe"
+        )
+    }
+
+    foreach ($name in $names) {
+        $cmd = Get-Command -Name $name -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd) {
+            return $cmd.Path
+        }
+    }
+
+    $searchBins = @()
+    if ($env:ProgramFiles) {
+        $searchBins += Resolve-Path "$env:ProgramFiles\llvm-mingw-*-*\bin" -ErrorAction SilentlyContinue
+    }
+    if ($env:LOCALAPPDATA) {
+        $searchBins += Resolve-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\MartinStorsjo.LLVM-MinGW*\llvm-mingw-*-*\bin" -ErrorAction SilentlyContinue
+    }
+    $searchBins += @(
+        "C:\msys64\clang64\bin",
+        "C:\msys64\ucrt64\bin",
+        "C:\msys64\mingw64\bin",
+        "C:\msys64\clangarm64\bin"
+    )
+
+    foreach ($bin in $searchBins) {
+        $binPath = if ($bin -is [System.Management.Automation.PathInfo]) { $bin.Path } else { $bin }
+        if (-not $binPath -or -not (Test-Path $binPath)) {
+            continue
+        }
+        foreach ($name in $names) {
+            $candidate = Join-Path $binPath $name
+            if (Test-Path $candidate) {
+                return (Resolve-Path $candidate).Path
+            }
+        }
+    }
+
+    return $null
+}
+
+function compileAppResources {
+    param (
+        [string]$arch
+    )
+
+    $compiler = findWindowsResourceCompiler $arch
+    if (-not $compiler) {
+        Write-Output "ERROR: windres was not found. Install llvm-mingw or MSYS2 so the Windows app can embed susan.ico."
+        exit 1
+    }
+
+    $rcFile = Join-Path $script:SRC_DIR "app\ollama.rc"
+    $iconFile = Join-Path $script:SRC_DIR "app\assets\susan.ico"
+    $outFile = Join-Path $script:SRC_DIR "app\cmd\app\resource_windows_${arch}.syso"
+    if (-not (Test-Path $rcFile)) {
+        Write-Output "ERROR: missing $rcFile"
+        exit 1
+    }
+    if (-not (Test-Path $iconFile)) {
+        Write-Output "ERROR: missing $iconFile"
+        exit 1
+    }
+
+    $windresArgs = @("-i", "ollama.rc", "-O", "coff", "-o", "cmd\app\resource_windows_${arch}.syso")
+    if ($arch -eq "arm64") {
+        $compilerVersion = & $compiler --version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # LLVM windres expects a target triple; GNU windres expects a BFD target.
+        $target = if ($compilerVersion -match "LLVM") { "aarch64-w64-mingw32" } else { "pe-aarch64-little" }
+        $windresArgs = @("-F", $target) + $windresArgs
+    }
+
+    Write-Output "Compiling app resources with $compiler for $arch"
+    Push-Location (Join-Path $script:SRC_DIR "app")
+    try {
+        & $compiler @windresArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Output "ERROR: failed to compile app/ollama.rc into $outFile"
+            exit $LASTEXITCODE
+        }
+    } finally {
+        Pop-Location
+    }
+
+    if (-not (Test-Path $outFile)) {
+        Write-Output "ERROR: resource compiler did not produce $outFile"
+        exit 1
+    }
+}
+
 function msvcArchName {
     param([string]$Arch)
 
@@ -981,6 +1086,7 @@ function buildApp {
     param (
         [string]$arch
     )
+    compileAppResources $arch
 	& go build -trimpath -ldflags "-s -w -H windowsgui -X=github.com/ollama/ollama/app/version.Version=$script:VERSION" -o .\dist\windows-susan-app-${arch}.exe ./app/cmd/app/
     if ($LASTEXITCODE -ne 0) { exit($LASTEXITCODE)}
 }

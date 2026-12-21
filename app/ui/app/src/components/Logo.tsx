@@ -19,14 +19,12 @@ export default function Logo({
           <div className="absolute inset-0 rounded-full bg-white" />
         )}
         <img
-          src="/susan.svg"
+          src="/susan.png"
           width={size}
           height={size}
           alt="Susan"
           draggable={false}
-          className={`relative block h-full w-full select-none ${
-            showBackground ? "" : "dark:invert"
-          }`}
+          className="relative block h-full w-full select-none object-contain"
         />
       </div>
     </div>
