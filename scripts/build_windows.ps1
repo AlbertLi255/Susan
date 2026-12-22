@@ -463,7 +463,7 @@ function checkEnv {
     
     # INNO_SETUP_DIR overrides the default search, e.g. a custom install
     # location like D:\softwares\InnoSetup7 (directory that contains ISCC.exe).
-    if ($null -ne $env:INNO_SETUP_DIR) {
+    if (-not [string]::IsNullOrEmpty($env:INNO_SETUP_DIR)) {
         $script:INNO_SETUP_DIR=$env:INNO_SETUP_DIR
     } else {
         $inoSetup=(get-item "C:\Program Files*\Inno Setup*\")

@@ -33,6 +33,8 @@ Susan 有两个程序：
 
 Desktop builds also need [Node.js](https://nodejs.org/) and npm.
 
+For Windows installer packaging, [Inno Setup](https://jrsoftware.org/isdl.php) is required. The build script searches `C:\Program Files*\Inno Setup*\` by default. To use a custom installation location, set the `INNO_SETUP_DIR` environment variable to the directory containing `ISCC.exe`. If `INNO_SETUP_DIR` is set to an empty string, the default search is skipped.
+
 On Windows, open **Developer PowerShell for VS 2022** (or another shell where `cl.exe` is on `PATH`) before the CMake build.
 
 **中文**
@@ -43,6 +45,8 @@ On Windows, open **Developer PowerShell for VS 2022** (or another shell where `c
 - 将 [Ninja](https://github.com/ninja-build/ninja/releases) 加入 `PATH`（Windows 上建议安装）
 
 构建桌面端还需要 [Node.js](https://nodejs.org/) 和 npm。
+
+Windows 安装包打包需要 [Inno Setup](https://jrsoftware.org/isdl.php)。构建脚本默认搜索 `C:\Program Files*\Inno Setup*\`。如需使用自定义安装位置，请将 `INNO_SETUP_DIR` 环境变量设置为包含 `ISCC.exe` 的目录。如果 `INNO_SETUP_DIR` 设置为空字符串，则跳过默认搜索。
 
 在 Windows 上，进行 CMake 构建前请打开 **Developer PowerShell for VS 2022**（或任何能找到 `cl.exe` 的终端）。
 
