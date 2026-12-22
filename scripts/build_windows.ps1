@@ -253,13 +253,26 @@ function compileAppResources {
         # arrive character-by-character, so "-64" became "- 6 4").
         Push-Location (Join-Path $script:SRC_DIR "app")
         try {
-            if ($arch -eq "arm64" -or $arch -eq "arm") {
-                & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 -arm $jsonFile
-            } else {
-                & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 $jsonFile
-            }
-            if ($LASTEXITCODE -eq 0 -and (Test-Path $tmpFile)) {
-                $compiled = $true
+            # Temporarily reset GOOS/GOARCH to run goversioninfo for the host architecture.
+            # This is needed for ARM64 cross-compilation: withWindowsArm64GoEnv sets
+            # GOOS=windows GOARCH=arm64, and "go run" would build goversioninfo for
+            # ARM64, which cannot execute on an x64 host.
+            $oldGOOS = $env:GOOS
+            $oldGOARCH = $env:GOARCH
+            $env:GOOS = $null
+            $env:GOARCH = $null
+            try {
+                if ($arch -eq "arm64" -or $arch -eq "arm") {
+                    & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 -arm $jsonFile
+                } else {
+                    & go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 -o "cmd\app\resource_windows_${arch}.syso.tmp" -64 $jsonFile
+                }
+                if ($LASTEXITCODE -eq 0 -and (Test-Path $tmpFile)) {
+                    $compiled = $true
+                }
+            } finally {
+                $env:GOOS = $oldGOOS
+                $env:GOARCH = $oldGOARCH
             }
         } finally {
             Pop-Location
@@ -271,7 +284,14 @@ function compileAppResources {
 
     if ($compiled) {
         Remove-Item $outFile -ErrorAction SilentlyContinue
-        Move-Item $tmpFile $outFile
+        try {
+            Move-Item $tmpFile $outFile -ErrorAction Stop
+        } catch {
+            $errorMsg = $_.Exception.Message
+            Write-Output "ERROR: failed to move temp resource file to ${outFile}: ${errorMsg}"
+            Remove-Item $tmpFile -ErrorAction SilentlyContinue
+            exit 1
+        }
         return
     }
 
