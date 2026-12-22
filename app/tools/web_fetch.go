@@ -8,12 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/envconfig"
 )
 
 type WebFetch struct{}
@@ -93,10 +93,7 @@ func performWebFetch(ctx context.Context, targetURL string) (*FetchResponse, err
 		return nil, fmt.Errorf("failed to marshal request body: %w", err)
 	}
 
-	crawlURL, err := url.Parse("https://ollama.com/api/web_fetch")
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse fetch URL: %w", err)
-	}
+	crawlURL := envconfig.CloudHost().JoinPath("/api/web_fetch")
 
 	query := crawlURL.Query()
 	query.Add("ts", strconv.FormatInt(time.Now().Unix(), 10))

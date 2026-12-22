@@ -10,4 +10,4 @@ export const SUSAN_HOST = import.meta.env.DEV
   : window.location.origin;
 
 export const SUSAN_DOT_COM =
-  import.meta.env.VITE_SUSAN_DOT_COM_URL || "https://susan.com";
+  import.meta.env.VITE_SUSAN_DOT_COM_URL || "https://www.hisusan.cn";

@@ -12,14 +12,23 @@ import (
 	"github.com/ollama/ollama/api"
 )
 
-const (
-	// DefaultUpgradeURL is the fixed destination for subscription upgrades.
-	DefaultUpgradeURL = "https://susan.com/upgrade"
-	// DefaultBillingURL is where paid-plan users top up their balance.
-	DefaultBillingURL = "https://susan.com/settings/billing"
+const accountCheckTimeout = 3 * time.Second
 
-	accountCheckTimeout = 3 * time.Second
+var (
+	// DefaultUpgradeURL is the fixed destination for subscription upgrades.
+	DefaultUpgradeURL = susanWebBase() + "/account/billing"
+	// DefaultBillingURL is where paid-plan users top up their balance.
+	DefaultBillingURL = susanWebBase() + "/account/billing"
 )
+
+// susanWebBase returns the Susan web origin for account/billing links.
+// SUSAN_DOT_COM_URL overrides it for staging or local development.
+func susanWebBase() string {
+	if u := strings.TrimSpace(os.Getenv("SUSAN_DOT_COM_URL")); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	return "https://www.hisusan.cn"
+}
 
 var (
 	ErrPlanVerificationUnavailable = errors.New("Could not verify Susan plan. Try again in a moment or use a local model.")

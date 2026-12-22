@@ -10,7 +10,7 @@
   "logo": {
     "light": "/images/logo.png",
     "dark": "/images/logo-dark.png",
-    "href": "https://susan.com"
+    "href": "https://www.hisusan.cn"
   },
   "theme": "maple",
   "background": {
@@ -40,13 +40,13 @@
     "links": [
       {
         "label": "Sign in",
-        "href": "https://susan.com/signin"
+        "href": "https://www.hisusan.cn/signin"
       }
     ],
     "primary": {
       "type": "button",
       "label": "Download",
-      "href": "https://susan.com/download"
+      "href": "https://www.hisusan.cn/download"
     }
   },
   "api": {

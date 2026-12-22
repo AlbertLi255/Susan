@@ -1424,7 +1424,7 @@ func TestPushHandler(t *testing.T) {
 					}
 				},
 			},
-			expectedOutput: "\nYou can find your model at:\n\n\thttps://susan.com/test-model\n",
+			expectedOutput: "\nYou can find your model at:\n\n\thttps://ollama.com/test-model\n",
 		},
 		{
 			name:      "not signed in push",
@@ -1446,6 +1446,19 @@ func TestPushHandler(t *testing.T) {
 				},
 			},
 			expectedOutput: "You need to be signed in to push",
+		},
+		{
+			name:      "hisusan registry push is in development",
+			modelName: "registry.hisusan.cn/alice/demo",
+			serverResponse: map[string]func(w http.ResponseWriter, r *http.Request){
+				"/api/push": func(w http.ResponseWriter, r *http.Request) {
+					t.Errorf("push to registry.hisusan.cn must not call /api/push")
+				},
+				"/api/me": func(w http.ResponseWriter, r *http.Request) {
+					t.Errorf("push to registry.hisusan.cn must not check sign-in")
+				},
+			},
+			expectedError: model.HisusanPushDevelopingMessage,
 		},
 		{
 			name:      "unauthorized push",

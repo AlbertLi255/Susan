@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/ollama/ollama/auth/platform"
-	"github.com/ollama/ollama/envconfig"
 )
 
 type signinDeviceRequest struct {
@@ -26,13 +25,6 @@ func (s *Server) StartSigninDeviceHandler(c *gin.Context) {
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-	}
-
-	if !envconfig.CloudHostConfigured() {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
-			"error": "Susan cloud is not configured; set the SUSAN_CLOUD_HOST environment variable to your Susan platform (for example http://localhost:8000) and restart the daemon",
-		})
-		return
 	}
 
 	status, err := platform.DefaultManager().Start(c.Request.Context(), req.ClientName, req.Force)

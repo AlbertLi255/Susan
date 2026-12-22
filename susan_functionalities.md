@@ -99,7 +99,7 @@ Every former `OLLAMA_*` runtime variable is `SUSAN_*` with the same meaning. CMa
 | `SUSAN_DEBUG` | Debug log level. / 调试日志级别。 |
 | `SUSAN_DEBUG_LOG_REQUESTS` | Log inference bodies and write replay curls. / 记录推理请求体并写出可重放的 curl。 |
 | `SUSAN_NO_CLOUD` | Turn off remote inference and web search. / 关闭远程推理和网页搜索。 |
-| `SUSAN_CLOUD_HOST` | Account, device sign-in, and cloud metadata base URL. Default when unset: `https://ollama.com`. See section 4.1 for the sign-in exception. / 账号、设备登录和云端元数据的基址。未设置时默认 `https://ollama.com`。登录例外见第 4.1 节。 |
+| `SUSAN_CLOUD_HOST` | Account, device sign-in, and cloud metadata base URL. Default when unset: `https://www.hisusan.cn`. / 账号、设备登录和云端元数据的基址。未设置时默认 `https://www.hisusan.cn`。 |
 | `SUSAN_CLOUD_BASE_URL` | Development-only cloud proxy override. Release mode accepts a loopback URL only. Empty means use `SUSAN_CLOUD_HOST`. / 仅开发用的云代理覆盖。发布模式只接受回环地址。空值表示用 `SUSAN_CLOUD_HOST`。 |
 | `SUSAN_REMOTES` | Allowed remote-model hosts. Default is the `SUSAN_CLOUD_HOST` hostname. / 允许的远程模型主机。默认是 `SUSAN_CLOUD_HOST` 的主机名。 |
 | `SUSAN_API_KEY` | The renamed Ollama API-key variable. Qwen Code's launch config stores this name. The llama-server child process inherits it because `SetupLlamaServerCommandEnv` copies the daemon's whole environment (`os.Environ()`). The daemon does not read it to call the Susan platform. / 改名后的 Ollama API key 变量。Qwen Code 的启动配置写入这个名字。llama-server 子进程通过继承 daemon 的完整环境（`os.Environ()`）拿到它。daemon 不用它去调用 Susan 平台。 |
@@ -148,8 +148,7 @@ A new install does not migrate an existing Ollama directory.
 | `$HOME/.susan/id_ed25519.pub` | OpenSSH authorized-key line `ssh-ed25519 ...`. Sent as `public_key`. / OpenSSH 公钥行 `ssh-ed25519 ...`。作为 `public_key` 发送。 |
 | `$HOME/.susan/auth.json` | Platform session. Fields: `version` (always `1`), `cloud_host`, `token_type`, `access_token`, `refresh_token`, `expires_at`, `device_name`. A file whose `cloud_host` is not the current cloud host is ignored. On POSIX, permissions wider than `0600` are tightened. On Windows, `auth/credentials_windows.go` applies a per-user ACL (current user only) via `secur32` syscall; the POSIX `credentials_other.go` is compiled out. / 平台会话。字段：`version`（固定 `1`）、`cloud_host`、`token_type`、`access_token`、`refresh_token`、`expires_at`、`device_name`。`cloud_host` 与当前云主机不一致时忽略。POSIX 上宽于 `0600` 的权限会被收紧。Windows 上走 `auth/credentials_windows.go`，通过 `secur32` 系统调用写入仅限当前用户的 ACL；POSIX 版 `credentials_other.go` 在 Windows 上不编译。 |
 | `$HOME/.susan/server.json` | Optional. Field `disable_ollama_cloud`. / 可选。字段 `disable_ollama_cloud`。 |
-| `$HOME/.susan/cache/model-recommendations.json` | Recommendation snapshot when `SUSAN_CLOUD_HOST` is unset. / 未设置 `SUSAN_CLOUD_HOST` 时的推荐快照。 |
-| `$HOME/.susan/cache/model-recommendations-<host>.json` | Snapshot when `SUSAN_CLOUD_HOST` is set. `:` becomes `_`, and `[` `]` are removed. Example: `127.0.0.1:8000` becomes `model-recommendations-127.0.0.1_8000.json`. / 设置了 `SUSAN_CLOUD_HOST` 时的快照。`:` 换成 `_`，去掉 `[` 和 `]`。例如 `127.0.0.1:8000` 变成 `model-recommendations-127.0.0.1_8000.json`。 |
+| `$HOME/.susan/cache/model-recommendations-<host>.json` | Recommendation snapshot, always named by `CloudHost()` hostname. `:` becomes `_`, and `[` `]` are removed. Example: default yields `model-recommendations-www_hisusan_cn.json`; `127.0.0.1:8000` yields `model-recommendations-127.0.0.1_8000.json`. / 推荐快照文件，始终按 `CloudHost()` 主机名命名。`:` 换成 `_`，去掉 `[` 和 `]`。例如：默认值生成 `model-recommendations-www_hisusan_cn.json`；`127.0.0.1:8000` 生成 `model-recommendations-127.0.0.1_8000.json`。 |
 | `$HOME/.susan/config.json` | Linux desktop legacy config. / Linux 桌面的旧配置。 |
 | `$HOME/.susan/db.sqlite` | Linux desktop database. / Linux 桌面数据库。 |
 | `$HOME/.susan/logs/server.log` | macOS server log. / macOS 服务日志。 |
@@ -228,15 +227,10 @@ CLI and Desktop call only `127.0.0.1:14343`. Only the daemon calls `{cloud}`.
 
 `CloudHost()` rules:
 
-- Unset: `https://ollama.com`.
-- Accepted: `https://api.susan.com`, or loopback `http://127.0.0.1:8000`, `http://localhost:8000`, `http://[::1]:8000`.
-- Rejected, then the default `https://ollama.com` is used: non-loopback `http://`, any path, query, fragment, or userinfo, a missing scheme, or a scheme other than `http`/`https`. A warning is logged.
-- `CloudHostConfigured()` is true only when `SUSAN_CLOUD_HOST` is set and not blank. An invalid value is still "configured" for this check; `CloudHost()` itself falls back.
-
-Sign-in does not use that fallback:
-
-- `POST /api/signin/device` with `CloudHostConfigured() == false` returns HTTP 400 and `{"error":"Susan cloud is not configured; set the SUSAN_CLOUD_HOST environment variable to your Susan platform (for example http://localhost:8000) and restart the daemon"}`. It does not call ollama.com.
-- A cloud inference 401 can still start a device flow. That path calls `CloudHost()`, so an unset variable does target `https://ollama.com`.
+- Unset: `https://www.hisusan.cn`.
+- Accepted: `https://api.hisusan.cn`, or loopback `http://127.0.0.1:8000`, `http://localhost:8000`, `http://[::1]:8000`.
+- Rejected, then the default `https://www.hisusan.cn` is used: non-loopback `http://`, any path, query, fragment, or userinfo, a missing scheme, or a scheme other than `http`/`https`. A warning is logged.
+- **There is no longer a separate `CloudHostConfigured()` gate.** Sign-in, cloud inference and model-recommendations all use the same fallback: the default cloud host. An unset `SUSAN_CLOUD_HOST` still targets `https://www.hisusan.cn` and device sign-in proceeds normally (no HTTP 400).
 
 **中文**
 
@@ -244,9 +238,10 @@ Sign-in does not use that fallback:
 
 `CloudHost()` 的规则：
 
-- 未设置：`https://ollama.com`。
-- 接受：`https://api.susan.com`，或回环的 `http://127.0.0.1:8000`、`http://localhost:8000`、`http://[::1]:8000`。
-- 拒绝后使用默认 `https://ollama.com`：非回环的 `http://`，任何路径、查询、片段或 userinfo，缺少协议，或不是 `http`/`https`。会记一条警告。
+- 未设置：`https://www.hisusan.cn`。
+- 接受：`https://api.hisusan.cn`，或回环的 `http://127.0.0.1:8000`、`http://localhost:8000`、`http://[::1]:8000`。
+- 拒绝后使用默认 `https://www.hisusan.cn`：非回环的 `http://`，任何路径、查询、片段或 userinfo，缺少协议，或不是 `http`/`https`。会记一条警告。
+- **不再有独立的 `CloudHostConfigured()` 门禁。** 登录、云端推理和模型推荐都走同一条回退逻辑：默认云主机。未设置 `SUSAN_CLOUD_HOST` 时仍走 `https://www.hisusan.cn`，设备登录正常发起（不再返回 HTTP 400）。
 - 只有 `SUSAN_CLOUD_HOST` 已设置且不是空白时，`CloudHostConfigured()` 才为真。非法值对这个判断仍算“已配置”；真正回退的是 `CloudHost()`。
 
 登录不使用这个回退：
@@ -423,8 +418,8 @@ This `Authorization` value is the device signature, not a Bearer token. Bearer i
 
 | Condition / 条件 | Class / 类别 | What the user sees / 用户看到的 |
 |---|---|---|
-| HTTP 402, or the error text contains `402` | `payment_required` | Desktop: existing upgrade bar. CLI: the platform message, then a blank line, `You've reached your usage limit, please upgrade to continue:`, then the URL. Pro (`PlanSatisfies` true) uses `https://susan.com/settings/billing`. Every other plan, including empty, uses `https://susan.com/upgrade`. / 桌面：现有升级条。命令行：平台原文，空行，`You've reached your usage limit, please upgrade to continue:`，然后是 URL。Pro（`PlanSatisfies` 为真）用 `https://susan.com/settings/billing`。其他套餐包括空套餐用 `https://susan.com/upgrade`。 |
-| HTTP 403 or the text contains `403`, and the text contains `susancloud`, and the text does not contain `is reserved` | `susancloud_forbidden` | Same upgrade UI. The URL is always `https://susan.com/upgrade`. / 同一套升级界面。URL 固定是 `https://susan.com/upgrade`。 |
+| HTTP 402, or the error text contains `402` | `payment_required` | Desktop: existing upgrade bar. CLI: the platform message, then a blank line, `You've reached your usage limit, please upgrade to continue:`, then the URL. Pro (`PlanSatisfies` true) uses `https://www.hisusan.cn/account/billing`. Every other plan, including empty, uses `https://www.hisusan.cn/pricing`. / 桌面：现有升级条。命令行：平台原文，空行，`You've reached your usage limit, please upgrade to continue:`，然后是 URL。Pro（`PlanSatisfies` 为真）用 `https://www.hisusan.cn/account/billing`。其他套餐包括空套餐用 `https://www.hisusan.cn/pricing`。 |
+| HTTP 403 or the text contains `403`, and the text contains `susancloud`, and the text does not contain `is reserved` | `susancloud_forbidden` | Same upgrade UI. The URL is always `https://www.hisusan.cn/pricing`. / 同一套升级界面。URL 固定是 `https://www.hisusan.cn/pricing`。 |
 | HTTP 429, a reserved-namespace push 403 (`namespace "..." is reserved`), cloud disabled, or any other error / HTTP 429、保留命名空间 push 的 403（`namespace "..." is reserved`）、云端关闭，或其他错误 | none | Platform or local message only. No upgrade link. / 只显示平台或本地原文。没有升级链接。 |
 
 A string error such as `402 Payment Required` counts, even when it is not a typed HTTP status.

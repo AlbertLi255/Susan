@@ -4,12 +4,12 @@ title: FAQ
 
 ## How can I upgrade Susan?
 
-Susan on macOS and Windows will automatically download updates. Click on the taskbar or menubar item and then click "Restart to update" to apply the update. Updates can also be installed by downloading the latest version [manually](https://susan.com/download/).
+Susan on macOS and Windows will automatically download updates. Click on the taskbar or menubar item and then click "Restart to update" to apply the update. Updates can also be installed by downloading the latest version [manually](https://www.hisusan.cn/download/).
 
 On Linux, re-run the install script:
 
 ```shell
-curl -fsSL https://susan.com/install.sh | sh
+curl -fsSL https://www.hisusan.cn/install.sh | sh
 ```
 
 ## How can I view the logs?
@@ -156,7 +156,7 @@ docker build -t ollama-with-ca .
 docker run -d -e HTTPS_PROXY=https://my.proxy.example.com -p 14343:14343 ollama-with-ca
 ```
 
-## Does Susan send my prompts and answers back to susan.com?
+## Does Susan send my prompts and answers back to hisusan.cn?
 
 Susan runs locally. We don't see your prompts or data when you run locally. When using cloud-hosted models, we process your prompts and responses to provide the service but do not store or log that content and never train on it. We collect basic account info and limited usage metadata to provide the service that does not include prompt or response content. We don't sell your data. You can delete your account anytime.
 
@@ -370,12 +370,12 @@ You may need to experiment with different quantization types to find the best ba
 
 ## Where can I find my Susan Public Key?
 
-Your **Susan Public Key** is the public part of the key pair that lets your local Susan instance talk to [susan.com](https://susan.com).
+Your **Susan Public Key** is the public part of the key pair that lets your local Susan instance talk to [hisusan.cn](https://www.hisusan.cn).
 
 You'll need it to:
 * Push models to Susan
 * Pull private models from Susan to your machine
-* Run models hosted in [Susan Cloud](https://susan.com/cloud)
+* Run models hosted in [Susan Cloud](https://www.hisusan.cn/library)
 
 ### How to Add the Key
 
@@ -388,7 +388,7 @@ susan signin
 ```
 
 * **Manually copy & paste** the key on the **Susan Keys** page:
-[https://susan.com/settings/keys](https://susan.com/settings/keys)
+[https://www.hisusan.cn/account/keys](https://www.hisusan.cn/account/keys)
 
 ### Where the Susan Public Key lives
 

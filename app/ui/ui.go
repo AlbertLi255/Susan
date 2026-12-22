@@ -43,15 +43,14 @@ import (
 
 var CORS = envconfig.Bool("SUSAN_CORS")
 
-// SusanDotCom returns the base URL for Susan's web/registry endpoint.
-// It still resolves to https://ollama.com today (the registry MVP is
-// served there until the Susan platform domain goes live) and can be
-// overridden with SUSAN_DOT_COM_URL.
+// SusanDotCom returns the base URL for Susan's web endpoint. It can be
+// overridden with SUSAN_DOT_COM_URL (e.g. to point at a staging server).
+// Registry pulls/pushes are independent and still use registry.ollama.ai.
 var SusanDotCom = func() string {
 	if url := os.Getenv("SUSAN_DOT_COM_URL"); url != "" {
 		return url
 	}
-	return "https://ollama.com"
+	return "https://www.hisusan.cn"
 }()
 
 type statusRecorder struct {

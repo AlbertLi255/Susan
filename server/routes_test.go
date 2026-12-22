@@ -1102,6 +1102,34 @@ func TestPushHandlerReservedNamespace(t *testing.T) {
 	})
 }
 
+func TestPushHandlerHisusanRegistry(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	var s Server
+	names := []string{
+		"registry.hisusan.cn/alice/demo",
+		"https://registry.hisusan.cn/alice/demo:v1",
+	}
+	for _, modelName := range names {
+		t.Run(modelName, func(t *testing.T) {
+			rr := createRequest(t, s.PushHandler, api.PushRequest{Model: modelName})
+			if rr.Code != http.StatusNotImplemented {
+				t.Fatalf("status = %d, want 501; body: %s", rr.Code, rr.Body.String())
+			}
+			if !strings.Contains(rr.Body.String(), model.HisusanPushDevelopingMessage) {
+				t.Errorf("body = %q, want the in-development message", rr.Body.String())
+			}
+		})
+	}
+
+	t.Run("ollama registry is not blocked", func(t *testing.T) {
+		rr := createRequest(t, s.PushHandler, api.PushRequest{Model: "alice/x"})
+		if rr.Code == http.StatusNotImplemented {
+			t.Fatalf("status = 501, want the ollama push path; body: %s", rr.Body.String())
+		}
+	})
+}
+
 func TestShow(t *testing.T) {
 	t.Setenv("SUSAN_MODELS", t.TempDir())
 
