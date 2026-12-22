@@ -27,10 +27,16 @@ import (
 	"github.com/ollama/ollama/app/store"
 	"github.com/ollama/ollama/app/version"
 	"github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/envconfig"
 )
 
 var (
-	UpdateCheckURLBase      = "https://ollama.com/api/update"
+	// UpdateCheckURLBase is the updater endpoint for Susan Desktop. It points
+	// at the configured CloudHost so local SUSAN_CLOUD_HOST overrides flow
+	// through to update checks too (useful in staging and development).
+	UpdateCheckURLBase = func() string {
+		return envconfig.CloudHost().JoinPath("/api/update").String()
+	}()
 	UpdateDownloaded        = false
 	UpdateCheckInterval     = 60 * 60 * time.Second
 	UpdateCheckInitialDelay = 3 * time.Second // 30 * time.Second

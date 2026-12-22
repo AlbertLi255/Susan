@@ -1083,12 +1083,15 @@ func PushHandler(cmd *cobra.Command, args []string) error {
 	}
 
 	n := model.ParseName(args[0])
+	if model.IsHisusanRegistryHost(n.Host) {
+		return errors.New(model.HisusanPushDevelopingMessage)
+	}
 	if strings.HasSuffix(n.Host, ".ollama.ai") || strings.HasSuffix(n.Host, ".ollama.com") {
 		_, err := client.Whoami(cmd.Context())
 		if err != nil {
 			var aErr api.AuthorizationError
 			if errors.As(err, &aErr) && aErr.StatusCode == http.StatusUnauthorized {
-				fmt.Println("You need to be signed in to push models to susan.com.")
+				fmt.Println("You need to be signed in to push models to ollama.com.")
 				fmt.Println()
 
 				if aErr.SigninURL != "" {
@@ -1157,7 +1160,7 @@ func PushHandler(cmd *cobra.Command, args []string) error {
 
 	destination := n.String()
 	if strings.HasSuffix(n.Host, ".ollama.ai") || strings.HasSuffix(n.Host, ".ollama.com") {
-		destination = "https://susan.com/" + strings.TrimSuffix(n.DisplayShortest(), ":latest")
+		destination = "https://ollama.com/" + strings.TrimSuffix(n.DisplayShortest(), ":latest")
 	}
 	fmt.Printf("\nYou can find your model at:\n\n")
 	fmt.Printf("\t%s\n", destination)

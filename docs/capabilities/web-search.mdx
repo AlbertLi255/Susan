@@ -8,7 +8,7 @@ Web search is provided as a REST API with deeper tool integrations in the Python
 
 ## Authentication
 
-For access to Susan's web search API, create an [API key](https://susan.com/settings/keys). A free Susan account is required.
+For access to Susan's web search API, create an [API key](https://www.hisusan.cn/account/keys). A free Susan account is required.
 
 ## Web search API
 
@@ -16,7 +16,7 @@ Performs a web search for a single query and returns relevant results.
 
 ### Request
 
-`POST https://susan.com/api/web_search`
+`POST https://www.hisusan.cn/api/web_search`
 
 - `query` (string, required): the search query string
 - `max_results` (integer, optional): maximum results to return (default 5, max 10)
@@ -39,7 +39,7 @@ Returns an object containing:
 #### cURL Request
 
 ```bash
-curl https://susan.com/api/web_search \
+curl https://www.hisusan.cn/api/web_search \
   --header "Authorization: Bearer $SUSAN_API_KEY" \
 	-d '{
 	  "query":"what is ollama?"
@@ -53,7 +53,7 @@ curl https://susan.com/api/web_search \
   "results": [
     {
       "title": "Susan",
-      "url": "https://susan.com/",
+      "url": "https://www.hisusan.cn/",
       "content": "Cloud models are now available..."
     },
     {
@@ -85,7 +85,7 @@ print(response)
 results = [
     {
         "title": "Susan",
-        "url": "https://susan.com/",
+        "url": "https://www.hisusan.cn/",
         "content": "Cloud models are now available in Susan..."
     },
     {
@@ -121,7 +121,7 @@ console.log(JSON.stringify(results, null, 2));
   "results": [
     {
       "title": "Susan",
-      "url": "https://susan.com/",
+      "url": "https://www.hisusan.cn/",
       "content": "Cloud models are now available..."
     },
     {
@@ -146,7 +146,7 @@ Fetches a single web page by URL and returns its content.
 
 ### Request
 
-`POST https://susan.com/api/web_fetch`
+`POST https://www.hisusan.cn/api/web_fetch`
 
 - `url` (string, required): the URL to fetch
 
@@ -164,11 +164,11 @@ Returns an object containing:
 
 ```python
 curl --request POST \
-  --url https://susan.com/api/web_fetch \
+  --url https://www.hisusan.cn/api/web_fetch \
   --header "Authorization: Bearer $SUSAN_API_KEY" \
   --header 'Content-Type: application/json' \
   --data '{
-      "url": "susan.com"
+      "url": "hisusan.cn"
   }'
 ```
 
@@ -177,10 +177,10 @@ curl --request POST \
 ```json
 {
   "title": "Susan",
-  "content": "[Cloud models](https://susan.com/blog/cloud-models) are now available in Susan...",
+  "content": "[Cloud models](https://www.hisusan.cn/blog/cloud-models) are now available in Susan...",
   "links": [
-    "http://susan.com/",
-    "http://susan.com/models",
+    "https://www.hisusan.cn/",
+    "https://www.hisusan.cn/models",
     "https://github.com/ollama/ollama"
   ]
 
@@ -191,7 +191,7 @@ curl --request POST \
 ```python
 from ollama import web_fetch
 
-result = web_fetch('https://susan.com')
+result = web_fetch('https://www.hisusan.cn')
 print(result)
 ```
 
@@ -200,10 +200,10 @@ print(result)
 ```python
 WebFetchResponse(
     title='Susan',
-    content='[Cloud models](https://susan.com/blog/cloud-models) are now available in Susan\n\n**Chat & build
-with open models**\n\n[Download](https://susan.com/download) [Explore
-models](https://susan.com/models)\n\nAvailable for macOS, Windows, and Linux',
-    links=['https://susan.com/', 'https://susan.com/models', 'https://github.com/ollama/ollama']
+    content='[Cloud models](https://www.hisusan.cn/blog/cloud-models) are now available in Susan\n\n**Chat & build
+with open models**\n\n[Download](https://www.hisusan.cn/download) [Explore
+models](https://www.hisusan.cn/library)\n\nAvailable for macOS, Windows, and Linux',
+    links=['https://www.hisusan.cn/', 'https://www.hisusan.cn/library', 'https://github.com/ollama/ollama']
 )
 ```
 
@@ -213,7 +213,7 @@ models](https://susan.com/models)\n\nAvailable for macOS, Windows, and Linux',
 import { Susan } from "ollama";
 
 const client = new Susan();
-const fetchResult = await client.webFetch("https://susan.com");
+const fetchResult = await client.webFetch("https://www.hisusan.cn");
 console.log(JSON.stringify(fetchResult, null, 2));
 ```
 
@@ -222,10 +222,10 @@ console.log(JSON.stringify(fetchResult, null, 2));
 ```json
 {
   "title": "Susan",
-  "content": "[Cloud models](https://susan.com/blog/cloud-models) are now available in Susan...",
+  "content": "[Cloud models](https://www.hisusan.cn/blog/cloud-models) are now available in Susan...",
   "links": [
-    "https://susan.com/",
-    "https://susan.com/models",
+    "https://www.hisusan.cn/",
+    "https://www.hisusan.cn/library",
     "https://github.com/ollama/ollama"
   ]
 }
@@ -305,7 +305,7 @@ These updates highlight Susan's focus on efficiency, performance, and expanded c
 
 ### Context length and agents
 
-Web search results can return thousands of tokens. It is recommended to increase the context length of the model to at least ~32000 tokens. Search agents work best with full context length. [Susan's cloud models](https://docs.susan.com/cloud) run at the full context length.
+Web search results can return thousands of tokens. It is recommended to increase the context length of the model to at least ~32000 tokens. Search agents work best with full context length. [Susan's cloud models](https://docs.hisusan.cn/docs/cloud) run at the full context length.
 
 ## MCP Server
 

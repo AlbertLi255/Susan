@@ -8,12 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/envconfig"
 )
 
 type WebSearch struct{}
@@ -38,7 +38,7 @@ func (w *WebSearch) Name() string {
 }
 
 func (w *WebSearch) Description() string {
-	return "Search the web for real-time information using ollama.com web search API."
+	return "Search the web for real-time information using the Susan web search API."
 }
 
 func (w *WebSearch) Prompt() string {
@@ -107,10 +107,7 @@ func performWebSearch(ctx context.Context, query string, maxResults int) (*Searc
 		return nil, fmt.Errorf("failed to marshal request body: %w", err)
 	}
 
-	searchURL, err := url.Parse("https://ollama.com/api/web_search")
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse search URL: %w", err)
-	}
+	searchURL := envconfig.CloudHost().JoinPath("/api/web_search")
 
 	q := searchURL.Query()
 	q.Add("ts", strconv.FormatInt(time.Now().Unix(), 10))

@@ -1,23 +1,23 @@
 # Documentation
 
 ### Getting Started
-* [Quickstart](https://docs.susan.com/quickstart)
+* [Quickstart](https://docs.hisusan.cn/docs/quickstart)
 * [Examples](./examples.md)
-* [Importing models](https://docs.susan.com/import)
-* [MacOS Documentation](https://docs.susan.com/macos)
-* [Linux Documentation](https://docs.susan.com/linux)
-* [Windows Documentation](https://docs.susan.com/windows)
-* [Docker Documentation](https://docs.susan.com/docker)
+* [Importing models](https://docs.hisusan.cn/docs/import)
+* [MacOS Documentation](https://docs.hisusan.cn/docs/macos)
+* [Linux Documentation](https://docs.hisusan.cn/docs/linux)
+* [Windows Documentation](https://docs.hisusan.cn/docs/windows)
+* [Docker Documentation](https://docs.hisusan.cn/docs/docker)
 
 ### Reference
 
-* [API Reference](https://docs.susan.com/api)
-* [Modelfile Reference](https://docs.susan.com/modelfile)
-* [OpenAI Compatibility](https://docs.susan.com/api/openai-compatibility)
+* [API Reference](https://docs.hisusan.cn/docs/api)
+* [Modelfile Reference](https://docs.hisusan.cn/docs/modelfile)
+* [OpenAI Compatibility](https://docs.hisusan.cn/docs/api/openai-compatibility)
 * [Anthropic Compatibility](./api/anthropic-compatibility.mdx)
 
 ### Resources
 
-* [Troubleshooting Guide](https://docs.susan.com/troubleshooting)
-* [FAQ](https://docs.susan.com/faq)
+* [Troubleshooting Guide](https://docs.hisusan.cn/docs/troubleshooting)
+* [FAQ](https://docs.hisusan.cn/docs/faq)
 * [Development guide](./development.md)

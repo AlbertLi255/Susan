@@ -27,6 +27,7 @@ import {
 } from "@heroicons/react/20/solid";
 import { Settings as SettingsType } from "@/gotypes";
 import { isWindowsPlatform } from "@/lib/platform";
+import { SUSAN_DOT_COM } from "@/lib/config";
 import { settingsMutationScope } from "@/lib/settingsMutationScope";
 import { useUser } from "@/hooks/useUser";
 import { useDeviceSignin } from "@/hooks/useDeviceSignin";
@@ -474,7 +475,7 @@ export default function Settings() {
                             color="dark"
                             className="px-3 py-2 text-sm font-medium bg-black/90 backdrop-blur-sm text-white rounded-lg border border-white/10 shadow-2xl transition-all duration-300 ease-out relative overflow-hidden group"
                             onClick={() => {
-                              const url = "https://susan.com/upgrade";
+                              const url = `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`;
                               if (window.openURL) void window.openURL(url);
                               else window.open(url, "_blank");
                             }}
@@ -491,7 +492,7 @@ export default function Settings() {
                           color="white"
                           className="px-3 py-2 text-sm"
                           onClick={() => {
-                            const url = "https://susan.com/settings";
+                            const url = `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/usage`;
                             if (window.openURL) void window.openURL(url);
                             else window.open(url, "_blank");
                           }}

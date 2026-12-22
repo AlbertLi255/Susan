@@ -83,15 +83,14 @@ func ConnectableHost() *url.URL {
 }
 
 // defaultCloudHost is the base URL for cloud API requests (accounts, device
-// sign-in, cloud metadata) when SUSAN_CLOUD_HOST is not configured. It stays
-// on ollama.com until the Susan platform domain is live, preserving the
-// current network behavior.
-const defaultCloudHost = "https://ollama.com"
+// sign-in, cloud metadata) when SUSAN_CLOUD_HOST is not configured.
+// The Susan platform uses www.hisusan.cn as the permanent domain.
+const defaultCloudHost = "https://www.hisusan.cn"
 
 // CloudHost returns the base URL for Susan cloud API requests (accounts,
 // device flow, cloud metadata). It can be configured via the SUSAN_CLOUD_HOST
 // environment variable, which must include the scheme (e.g.
-// "https://api.susan.com" or "http://localhost:8000").
+// "https://api.hisusan.cn" or "http://localhost:8000").
 //
 // Non-loopback hosts must use https so tokens are never sent in clear text;
 // localhost, 127.0.0.1 and ::1 may use http for local development. Paths,
@@ -430,7 +429,7 @@ func AsMap() map[string]EnvVar {
 		"SUSAN_CONTEXT_LENGTH":       {"SUSAN_CONTEXT_LENGTH", ContextLength(), "Context length to use unless otherwise specified (default: 4k/32k/256k based on VRAM)"},
 		"SUSAN_EDITOR":               {"SUSAN_EDITOR", Editor(), "Path to editor for interactive prompt editing (Ctrl+G)"},
 		"SUSAN_REMOTES":              {"SUSAN_REMOTES", Remotes(), "Allowed hosts for remote models (defaults to the SUSAN_CLOUD_HOST hostname)"},
-		"SUSAN_CLOUD_HOST":           {"SUSAN_CLOUD_HOST", CloudHost(), "Base URL for the Susan cloud API: accounts, device sign-in and cloud metadata (default https://ollama.com); model registry is separate"},
+		"SUSAN_CLOUD_HOST":           {"SUSAN_CLOUD_HOST", CloudHost(), "Base URL for the Susan cloud API: accounts, device sign-in and cloud metadata (default https://www.hisusan.cn); model registry is separate"},
 		"SUSAN_CREATE_REMOTE":        {"SUSAN_CREATE_REMOTE", CreateRemote(), "Force model creation through the server API even when the server is local"},
 
 		// Informational

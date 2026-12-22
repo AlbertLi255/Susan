@@ -7,19 +7,19 @@
 
     Quick install:
 
-        irm https://susan.com/install.ps1 | iex
+        irm https://www.hisusan.cn/install.ps1 | iex
 
     Specific version:
 
-        $env:SUSAN_VERSION="0.5.7"; irm https://susan.com/install.ps1 | iex
+        $env:SUSAN_VERSION="0.5.7"; irm https://www.hisusan.cn/install.ps1 | iex
 
     Custom install directory:
 
-        $env:SUSAN_INSTALL_DIR="D:\Susan"; irm https://susan.com/install.ps1 | iex
+        $env:SUSAN_INSTALL_DIR="D:\Susan"; irm https://www.hisusan.cn/install.ps1 | iex
 
     Uninstall:
 
-        $env:SUSAN_UNINSTALL=1; irm https://susan.com/install.ps1 | iex
+        $env:SUSAN_UNINSTALL=1; irm https://www.hisusan.cn/install.ps1 | iex
 
     Environment variables:
 
@@ -29,13 +29,13 @@
         SUSAN_DEBUG         Enable verbose output
 
 .EXAMPLE
-    irm https://susan.com/install.ps1 | iex
+    irm https://www.hisusan.cn/install.ps1 | iex
 
 .EXAMPLE
-    $env:SUSAN_VERSION = "0.5.7"; irm https://susan.com/install.ps1 | iex
+    $env:SUSAN_VERSION = "0.5.7"; irm https://www.hisusan.cn/install.ps1 | iex
 
 .LINK
-    https://susan.com
+    https://www.hisusan.cn
 #>
 
 $ErrorActionPreference = "Stop"
@@ -55,7 +55,7 @@ $DebugInstall = [bool]$env:SUSAN_DEBUG
 # --------------------------------------------------------------------------
 
 # SUSAN_DOWNLOAD_URL for developer testing only
-$DownloadBaseURL = if ($env:SUSAN_DOWNLOAD_URL) { $env:SUSAN_DOWNLOAD_URL.TrimEnd('/') } else { "https://susan.com/download" }
+$DownloadBaseURL = if ($env:SUSAN_DOWNLOAD_URL) { $env:SUSAN_DOWNLOAD_URL.TrimEnd('/') } else { "https://www.hisusan.cn/download" }
 $InnoSetupUninstallGuid = "{44E83376-CE68-45EB-8FC1-393500EB558C}_is1"
 
 # --------------------------------------------------------------------------

@@ -457,21 +457,21 @@ func TestCloudHost(t *testing.T) {
 		value  string
 		expect string
 	}{
-		"unset":                        {"", "https://ollama.com"},
+		"unset":                        {"", "https://www.hisusan.cn"},
 		"https url":                    {"https://api.susan.com", "https://api.susan.com"},
 		"https url with port":          {"https://api.susan.com:8443", "https://api.susan.com:8443"},
 		"localhost http":               {"http://localhost:8000", "http://localhost:8000"},
 		"loopback ipv4 http":           {"http://127.0.0.1:8000", "http://127.0.0.1:8000"},
 		"loopback ipv6 http":           {"http://[::1]:8000", "http://[::1]:8000"},
 		"root path normalized":         {"https://api.susan.com/", "https://api.susan.com"},
-		"non-loopback http rejected":   {"http://api.susan.com", "https://ollama.com"},
-		"lan http rejected":            {"http://192.168.1.10:8000", "https://ollama.com"},
-		"path rejected":                {"https://api.susan.com/foo", "https://ollama.com"},
-		"query rejected":               {"https://api.susan.com?x=1", "https://ollama.com"},
-		"fragment rejected":            {"https://api.susan.com#frag", "https://ollama.com"},
-		"userinfo rejected":            {"https://user:pass@api.susan.com", "https://ollama.com"},
-		"missing scheme rejected":      {"api.susan.com", "https://ollama.com"},
-		"unsupported scheme rejected":  {"ftp://api.susan.com", "https://ollama.com"},
+		"non-loopback http rejected":   {"http://api.susan.com", "https://www.hisusan.cn"},
+		"lan http rejected":            {"http://192.168.1.10:8000", "https://www.hisusan.cn"},
+		"path rejected":                {"https://api.susan.com/foo", "https://www.hisusan.cn"},
+		"query rejected":               {"https://api.susan.com?x=1", "https://www.hisusan.cn"},
+		"fragment rejected":            {"https://api.susan.com#frag", "https://www.hisusan.cn"},
+		"userinfo rejected":            {"https://user:pass@api.susan.com", "https://www.hisusan.cn"},
+		"missing scheme rejected":      {"api.susan.com", "https://www.hisusan.cn"},
+		"unsupported scheme rejected":  {"ftp://api.susan.com", "https://www.hisusan.cn"},
 		"spaces and quotes trimmed":    {"  https://api.susan.com  ", "https://api.susan.com"},
 	}
 

@@ -41,13 +41,12 @@ func modelRecommendationsURL() string {
 	return cloudTarget().JoinPath(modelRecommendationsPath).String()
 }
 
-// initialModelRecommendations returns the built-in recommendations. The
-// built-in cloud models are served by ollama.com only, so a configured
-// SUSAN_CLOUD_HOST starts from the local entries until it provides its own.
+// initialModelRecommendations returns the built-in local recommendations.
+// Cloud-hosted entries are always filtered out at startup because they are
+// served by ollama.com only; Susan's own platform (www.hisusan.cn) exposes
+// its own recommendations endpoint that overrides the built-in ones once
+// the daemon fetches it.
 func initialModelRecommendations() []api.ModelRecommendation {
-	if !envconfig.CloudHostConfigured() {
-		return cloneModelRecommendations(defaultModelRecommendations)
-	}
 	local := make([]api.ModelRecommendation, 0, len(defaultModelRecommendations))
 	for _, rec := range defaultModelRecommendations {
 		if !isCloudRecommendation(rec.Model) {
@@ -341,11 +340,8 @@ func modelRecommendationsSnapshotPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := "model-recommendations.json"
-	if envconfig.CloudHostConfigured() {
-		host := strings.NewReplacer(":", "_", "[", "", "]", "").Replace(envconfig.CloudHost().Host)
-		name = "model-recommendations-" + host + ".json"
-	}
+	host := strings.NewReplacer(":", "_", "[", "", "]", "").Replace(envconfig.CloudHost().Host)
+	name := "model-recommendations-" + host + ".json"
 	return filepath.Join(home, ".susan", "cache", name), nil
 }
 

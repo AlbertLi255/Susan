@@ -55,7 +55,7 @@ if [ "$OS" = "Darwin" ]; then
         exit 1
     fi
 
-    DOWNLOAD_URL="https://susan.com/download/Susan-darwin.zip${VER_PARAM}"
+    DOWNLOAD_URL="https://www.hisusan.cn/download/Susan-darwin.zip${VER_PARAM}"
 
     if pgrep -x Susan >/dev/null 2>&1; then
         status "Stopping running Susan instance..."
@@ -168,7 +168,7 @@ fi
 status "Installing Susan to $SUSAN_INSTALL_DIR"
 $SUDO install -o0 -g0 -m755 -d $BINDIR
 $SUDO install -o0 -g0 -m755 -d "$SUSAN_INSTALL_DIR/lib/ollama"
-download_and_extract "https://susan.com/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}"
+download_and_extract "https://www.hisusan.cn/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}"
 
 if [ "$SUSAN_INSTALL_DIR/bin/susan" != "$BINDIR/susan" ] ; then
     status "Making susan accessible in the PATH in $BINDIR"
@@ -178,9 +178,9 @@ fi
 # Check for NVIDIA JetPack systems with additional downloads
 if [ -f /etc/nv_tegra_release ] ; then
     if grep R36 /etc/nv_tegra_release > /dev/null ; then
-        download_and_extract "https://susan.com/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-jetpack6"
+        download_and_extract "https://www.hisusan.cn/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-jetpack6"
     elif grep R35 /etc/nv_tegra_release > /dev/null ; then
-        download_and_extract "https://susan.com/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-jetpack5"
+        download_and_extract "https://www.hisusan.cn/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-jetpack5"
     else
         warning "Unsupported JetPack version detected.  GPU may not be supported"
     fi
@@ -303,7 +303,7 @@ if ! check_gpu lspci nvidia && ! check_gpu lshw nvidia && ! check_gpu lspci amdg
 fi
 
 if check_gpu lspci amdgpu || check_gpu lshw amdgpu; then
-    download_and_extract "https://susan.com/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-rocm"
+    download_and_extract "https://www.hisusan.cn/download" "$SUSAN_INSTALL_DIR" "susan-linux-${ARCH}-rocm"
 
     install_success
     status "AMD GPU ready."

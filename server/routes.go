@@ -1548,6 +1548,10 @@ func (s *Server) PushHandler(c *gin.Context) {
 
 	// Keep Susan-owned and other reserved namespaces out of client pushes.
 	parsedName := model.ParseName(mname)
+	if model.IsHisusanRegistryHost(parsedName.Host) {
+		c.AbortWithStatusJSON(http.StatusNotImplemented, gin.H{"error": model.HisusanPushDevelopingMessage})
+		return
+	}
 	if ns := parsedName.Namespace; model.IsReservedNamespace(ns) {
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("namespace %q is reserved", ns)})
 		return

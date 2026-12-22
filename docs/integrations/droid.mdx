@@ -67,9 +67,9 @@ Add the cloud configuration block to `~/.factory/config.json`:
 }
 ```
 
-## Connecting to susan.com
+## Connecting to hisusan.cn
 
-1. Create an [API key](https://susan.com/settings/keys) from susan.com and export it as `SUSAN_API_KEY`.
+1. Create an [API key](https://www.hisusan.cn/account/keys) from hisusan.cn and export it as `SUSAN_API_KEY`.
 2. Add the cloud configuration block to `~/.factory/config.json`:
 
    ```json
@@ -78,7 +78,7 @@ Add the cloud configuration block to `~/.factory/config.json`:
        {
          "model_display_name": "qwen3-coder [Susan Cloud]",
          "model": "qwen3-coder:480b",
-         "base_url": "https://susan.com/v1/",
+         "base_url": "https://www.hisusan.cn/v1/",
          "api_key": "SUSAN_API_KEY",
          "provider": "generic-chat-completion-api",
          "max_tokens": 128000
