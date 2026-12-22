@@ -24,9 +24,7 @@ export default function Logo({
           height={size}
           alt="Susan"
           draggable={false}
-          className={`relative block h-full w-full select-none ${
-            showBackground ? "" : "dark:invert"
-          }`}
+          className="relative block h-full w-full select-none object-contain"
         />
       </div>
     </div>
