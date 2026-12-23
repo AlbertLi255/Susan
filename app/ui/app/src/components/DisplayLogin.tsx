@@ -3,7 +3,7 @@ import { Display, type DisplayAction } from "@/components/ui/display";
 import { isAllowedLoginVerificationUrl } from "@/api";
 import { useUser } from "@/hooks/useUser";
 import { useDeviceSignin } from "@/hooks/useDeviceSignin";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface DisplayLoginProps {
   error: ErrorEvent | null;
@@ -20,6 +20,7 @@ export const DisplayLogin = ({
 }: DisplayLoginProps) => {
   const { isAuthenticated } = useUser();
   const deviceSignin = useDeviceSignin();
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthenticated && deviceSignin.isPending) {
@@ -33,10 +34,13 @@ export const DisplayLogin = ({
     return null;
 
   const handleSignIn = async () => {
+    setSignInError(null);
     const initial = await deviceSignin.begin();
     if (initial?.verification_uri_complete) {
       const url = initial.verification_uri_complete;
       if (!isAllowedLoginVerificationUrl(url)) {
+        deviceSignin.reset();
+        setSignInError("Sign-in link host is not allowed");
         return;
       }
       if (window.openURL) void window.openURL(url);
@@ -67,6 +71,11 @@ export const DisplayLogin = ({
           in your browser.
         </p>
       )}
+      {signInError && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {signInError}
+        </p>
+      )}
       {state === "denied" && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           Authorization was denied. Please try again.
@@ -75,6 +84,11 @@ export const DisplayLogin = ({
       {state === "expired" && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           The verification code has expired. Please try again.
+        </p>
+      )}
+      {state === "failed" && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {deviceSignin.status?.error || "Sign in failed. Please try again."}
         </p>
       )}
     </Display>
