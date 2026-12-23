@@ -439,10 +439,13 @@ func (t *userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error
 // requests targeting a local daemon. Browser JavaScript never sees
 // ~/.susan/daemon.token. Origin is stripped so daemon CORS tightening cannot
 // break same-machine UI proxying from an ephemeral Desktop UI port.
+// Incoming X-Susan-Daemon-Token is always removed first so a native caller
+// cannot leak the local credential to a non-local SUSAN_HOST.
 func injectDaemonAccountAuth(req *http.Request) {
 	if req == nil || req.URL == nil {
 		return
 	}
+	req.Header.Del(platform.DaemonTokenHeader)
 	if !isLocalAccountAPIPath(req.URL.Path) || !api.IsLocalDaemonHost(req.URL.Hostname()) {
 		return
 	}
@@ -456,9 +459,11 @@ func injectDaemonAccountAuth(req *http.Request) {
 // requireAccountProxyAuth gates proxied account routes behind the UI session
 // cookie (or a valid X-Susan-Daemon-Token from native Go callers) so arbitrary
 // local processes cannot use the proxy to mint daemon-authenticated requests.
+// Development mode still requires auth: Dev enables permissive CORS, so a
+// cross-site page could otherwise trigger sign-out or device sign-in.
 func (s *Server) requireAccountProxyAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.Dev && !s.isAuthorizedAccountProxyRequest(r) {
+		if !s.isAuthorizedAccountProxyRequest(r) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusForbidden)
 			json.NewEncoder(w).Encode(map[string]string{"error": "Token is required"})
@@ -480,6 +485,20 @@ func (s *Server) isAuthorizedAccountProxyRequest(r *http.Request) bool {
 			subtle.ConstantTimeCompare([]byte(hdr), []byte(token)) == 1 {
 			return true
 		}
+	}
+	// Vite serves the Dev UI from :5173, so the session cookie is not sent to
+	// the UI API on :3001. Allow that local Origin only; a cross-site page
+	// cannot forge it.
+	if s.Dev && isDevUIOrigin(r.Header.Get("Origin")) {
+		return true
+	}
+	return false
+}
+
+func isDevUIOrigin(origin string) bool {
+	switch strings.TrimSpace(origin) {
+	case "http://localhost:5173", "http://127.0.0.1:5173":
+		return true
 	}
 	return false
 }

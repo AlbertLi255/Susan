@@ -1434,6 +1434,7 @@ func TestInjectDaemonAccountAuthOnlyForLocalHosts(t *testing.T) {
 
 	remoteReq := httptest.NewRequest(http.MethodPost, "https://remote.example/api/me", nil)
 	remoteReq.Header.Set("Origin", "https://app.example")
+	remoteReq.Header.Set(platform.DaemonTokenHeader, token)
 	injectDaemonAccountAuth(remoteReq)
 	if got := remoteReq.Header.Get(platform.DaemonTokenHeader); got != "" {
 		t.Fatalf("remote request leaked daemon token %q", got)
@@ -1493,6 +1494,31 @@ func TestRequireAccountProxyAuth(t *testing.T) {
 	handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK || !called {
 		t.Fatalf("valid daemon token: status=%d called=%v, want 200/true", rr.Code, called)
+	}
+
+	devSrv := &Server{Token: "ui-session-secret", Dev: true}
+	devCalled := false
+	devHandler := devSrv.requireAccountProxyAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		devCalled = true
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// Dev mode still rejects unauthenticated cross-site account calls.
+	req = httptest.NewRequest(http.MethodPost, "/api/signout", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	rr = httptest.NewRecorder()
+	devHandler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden || devCalled {
+		t.Fatalf("dev cross-site request: status=%d called=%v, want 403/false", rr.Code, devCalled)
+	}
+
+	// Dev Vite UI Origin is allowed so local development can call account APIs.
+	req = httptest.NewRequest(http.MethodPost, "/api/me", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	rr = httptest.NewRecorder()
+	devHandler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !devCalled {
+		t.Fatalf("dev vite origin: status=%d called=%v, want 200/true", rr.Code, devCalled)
 	}
 }
 
