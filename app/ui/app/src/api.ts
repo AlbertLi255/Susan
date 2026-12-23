@@ -132,23 +132,15 @@ export async function fetchUser(): Promise<User | null> {
 }
 
 export async function fetchConnectUrl(): Promise<string> {
-  const response = await fetch(`${API_BASE}/api/me`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (response.status === 401) {
-    const data = await response.json();
-    if (data.signin_url) {
-      const connectUrl = new URL(data.signin_url);
-      connectUrl.searchParams.set("launch", "true");
-      return connectUrl.toString();
-    }
+  const status = await startDeviceSignin();
+  const raw = status.verification_uri_complete || status.verification_uri;
+  if (!raw) {
+    throw new Error("Failed to fetch connect URL");
   }
-
-  throw new Error("Failed to fetch connect URL");
+  if (!isAllowedLoginVerificationUrl(raw)) {
+    throw new Error("Failed to fetch connect URL");
+  }
+  return withLaunchParam(raw);
 }
 
 export async function disconnectUser(): Promise<void> {
@@ -157,6 +149,7 @@ export async function disconnectUser(): Promise<void> {
     headers: {
       "Content-Type": "application/json",
     },
+    body: JSON.stringify({ revoke: true }),
   });
 
   if (!response.ok) {
@@ -181,6 +174,26 @@ export interface DeviceSigninStatus {
   error?: string;
 }
 
+// isAllowedLoginVerificationUrl re-checks Device Flow login links before the
+// Desktop opens them. Only the host is restricted: SUSAN_DOT_COM, localhost,
+// and 127.0.0.1. Other external links are not subject to this allowlist.
+export function isAllowedLoginVerificationUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") {
+      return true;
+    }
+    const allowed = new URL(SUSAN_DOT_COM).hostname.toLowerCase();
+    return host === allowed;
+  } catch {
+    return false;
+  }
+}
+
 // withLaunchParam marks a /device link as Desktop-originated so the platform
 // page shows Desktop copy and deep-links back via susan:// after Allow/Deny.
 // Pure CLI links (no launch param) keep the "return to terminal" copy.
@@ -195,6 +208,16 @@ export function withLaunchParam(url: string): string {
 }
 
 function tagDesktopLink(status: DeviceSigninStatus): DeviceSigninStatus {
+  const loginURL = status.verification_uri_complete || status.verification_uri;
+  if (loginURL && !isAllowedLoginVerificationUrl(loginURL)) {
+    return {
+      ...status,
+      verification_uri: undefined,
+      verification_uri_complete: undefined,
+      state: status.state === "pending" ? "failed" : status.state,
+      error: status.error || "Sign-in link host is not allowed",
+    };
+  }
   if (status.verification_uri_complete) {
     return {
       ...status,

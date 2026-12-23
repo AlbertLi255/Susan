@@ -118,6 +118,13 @@ func (m *Manager) Start(ctx context.Context, clientName string, force bool) (Sta
 		return status, err
 	}
 
+	if err := validateDeviceVerificationURLs(dc); err != nil {
+		m.failLocked(err)
+		status := m.status
+		m.mu.Unlock()
+		return status, err
+	}
+
 	bgCtx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 
@@ -144,6 +151,26 @@ func (m *Manager) failLocked(err error) {
 		State: StateFailed,
 		Error: err.Error(),
 	}
+}
+
+func validateDeviceVerificationURLs(dc *DeviceCode) error {
+	if dc == nil {
+		return fmt.Errorf("device flow response is empty")
+	}
+	if dc.VerificationURI != "" {
+		if err := ValidateVerificationURL(dc.VerificationURI); err != nil {
+			return err
+		}
+	}
+	if dc.VerificationURIComplete != "" {
+		if err := ValidateVerificationURL(dc.VerificationURIComplete); err != nil {
+			return err
+		}
+	}
+	if dc.VerificationURI == "" && dc.VerificationURIComplete == "" {
+		return fmt.Errorf("device flow response missing verification URL")
+	}
+	return nil
 }
 
 // Reset cancels any in-progress flow and returns the manager to idle. It is

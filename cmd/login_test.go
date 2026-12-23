@@ -168,6 +168,26 @@ func TestLoginAlreadySignedIn(t *testing.T) {
 	}
 }
 
+func TestLoginRejectsIllegalVerificationHost(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/me", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
+	})
+	mux.HandleFunc("/api/signin/device", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"state":"pending","user_code":"K7PX-3MQD","verification_uri":"https://evil.example/device","verification_uri_complete":"https://evil.example/device?user_code=K7PX-3MQD","expires_in":900}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	t.Setenv("SUSAN_HOST", srv.URL)
+
+	_, err := runLoginCmd(t)
+	if err == nil || !strings.Contains(err.Error(), "refusing to open sign-in link") {
+		t.Fatalf("expected illegal host rejection, got %v", err)
+	}
+}
+
 func TestLoginSuccess(t *testing.T) {
 	f := &fakeDaemon{finalState: "authorized", authorizeAt: 2}
 	srv := newFakeDaemon(t, f)

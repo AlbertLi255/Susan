@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ollama/ollama/api"
+	"github.com/ollama/ollama/auth/platform"
 )
 
 // loginPollInterval is how often the CLI polls the local daemon for the
@@ -46,12 +47,17 @@ func LoginHandler(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if resp.VerificationURIComplete != "" {
-		_ = browser.OpenURL(resp.VerificationURIComplete)
+	loginURL := resp.VerificationURIComplete
+	if loginURL == "" {
+		loginURL = resp.VerificationURI
 	}
+	if err := platform.ValidateVerificationURL(loginURL); err != nil {
+		return fmt.Errorf("refusing to open sign-in link: %w", err)
+	}
+	_ = browser.OpenURL(loginURL)
 
 	fmt.Println("Please complete authorization in your browser:")
-	fmt.Printf("    %s\n", resp.VerificationURIComplete)
+	fmt.Printf("    %s\n", loginURL)
 	fmt.Printf("Verification code: %s (valid for 15 minutes)\n", resp.UserCode)
 	fmt.Println("If the browser did not open, visit the address above manually.")
 	fmt.Println("Waiting for authorization... (Ctrl+C to cancel)")

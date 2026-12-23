@@ -15,16 +15,11 @@ import (
 	"github.com/ollama/ollama/auth/platform"
 )
 
-// writeUnauthorized returns the 401 used by /api/me. A signin_url pointing at
-// the device flow is included whenever the link can be generated.
+// writeUnauthorized returns the 401 used by /api/me. It does not start Device
+// Flow and does not include signin_url; clients that need a login link must
+// POST /api/signin/device.
 func writeUnauthorized(c *gin.Context) {
-	response := gin.H{"error": "unauthorized"}
-
-	if sURL, err := signinURL(signinClientName(c.Request)); err == nil {
-		response["signin_url"] = sURL
-	}
-
-	c.JSON(http.StatusUnauthorized, response)
+	c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 }
 
 // WhoamiHandler handles POST /api/me. It returns the locally stored Susan

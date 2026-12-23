@@ -42,6 +42,7 @@ import {
   updateCloudSetting,
   updateSettings,
   getInferenceCompute,
+  isAllowedLoginVerificationUrl,
 } from "@/api";
 
 function AnimatedDots() {
@@ -395,6 +396,10 @@ export default function Settings() {
     }
     if (initial.verification_uri_complete) {
       const url = initial.verification_uri_complete;
+      if (!isAllowedLoginVerificationUrl(url)) {
+        setConnectionError("Sign-in link host is not allowed");
+        return;
+      }
       if (window.openURL) void window.openURL(url);
       else window.open(url, "_blank");
     }

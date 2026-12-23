@@ -5,11 +5,13 @@ vi.mock("./lib/susan-client", () => ({
 }));
 
 import {
+  disconnectUser,
   fetchConnectUrl,
   getClaudeDesktopAvailableModels,
   getClaudeDesktopModelsSettings,
   getCodexDesktopModelsSettings,
   getIntegrationStatuses,
+  isAllowedLoginVerificationUrl,
   withLaunchParam,
 } from "./api";
 
@@ -54,22 +56,76 @@ describe("fetchConnectUrl", () => {
     vi.unstubAllGlobals();
   });
 
-  it("requests a desktop handoff after account creation", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            signin_url:
-              "https://susan.com/connect?name=MacBook&key=public-key",
-          }),
-          { status: 401 },
-        ),
+  it("starts device flow instead of reading signin_url from /api/me", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          state: "pending",
+          user_code: "K7PX-3MQD",
+          verification_uri_complete:
+            "http://localhost:3000/device?user_code=K7PX-3MQD",
+        }),
+        { status: 200 },
       ),
     );
+    vi.stubGlobal("fetch", fetch);
 
     await expect(fetchConnectUrl()).resolves.toBe(
-      "https://susan.com/connect?name=MacBook&key=public-key&launch=true",
+      "http://localhost:3000/device?user_code=K7PX-3MQD&launch=true",
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:3001/api/signin/device",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+});
+
+describe("disconnectUser", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("revokes the current device on sign out", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await disconnectUser();
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:3001/api/signout",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ revoke: true }),
+      }),
+    );
+  });
+});
+
+describe("isAllowedLoginVerificationUrl", () => {
+  it("allows the configured Susan host and local debug hosts", () => {
+    expect(
+      isAllowedLoginVerificationUrl(
+        "https://www.hisusan.cn/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedLoginVerificationUrl(
+        "http://localhost:3000/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedLoginVerificationUrl(
+        "http://127.0.0.1:8000/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects unexpected hosts", () => {
+    expect(
+      isAllowedLoginVerificationUrl("https://evil.example/device?user_code=x"),
+    ).toBe(false);
+    expect(isAllowedLoginVerificationUrl("https://ollama.com/signin")).toBe(
+      false,
     );
   });
 });

@@ -31,6 +31,7 @@ import (
 	"github.com/ollama/ollama/app/updater"
 	"github.com/ollama/ollama/app/version"
 	ollamaAuth "github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/cmd/launch"
 	"github.com/ollama/ollama/envconfig"
 	"github.com/ollama/ollama/manifest"
@@ -175,6 +176,7 @@ func (s *Server) ollamaProxy() http.Handler {
 				newProxy.Director = func(req *http.Request) {
 					originalDirector(req)
 					req.Host = target.Host
+					injectDaemonAccountAuth(req)
 					s.log().Debug("proxying request", "method", req.Method, "path", req.URL.Path, "target", target.Host)
 				}
 
@@ -427,7 +429,34 @@ func (t *userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error
 	r := req.Clone(req.Context())
 	r.Header.Set("User-Agent", userAgent())
 	r.Header.Set(api.ClientKindHeader, "desktop")
+	injectDaemonAccountAuth(r)
 	return t.base.RoundTrip(r)
+}
+
+// injectDaemonAccountAuth adds the local daemon token to proxied account
+// requests. Browser JavaScript never sees ~/.susan/daemon.token. Origin is
+// stripped so daemon CORS tightening cannot break same-machine UI proxying
+// from an ephemeral Desktop UI port.
+func injectDaemonAccountAuth(req *http.Request) {
+	if req == nil || req.URL == nil {
+		return
+	}
+	if !isLocalAccountAPIPath(req.URL.Path) {
+		return
+	}
+	token, err := platform.LoadDaemonToken()
+	if err == nil && token != "" {
+		req.Header.Set(platform.DaemonTokenHeader, token)
+	}
+	req.Header.Del("Origin")
+}
+
+func isLocalAccountAPIPath(path string) bool {
+	switch path {
+	case "/api/me", "/api/signout", "/api/signin/device", "/api/balance", "/api/usage":
+		return true
+	}
+	return strings.HasPrefix(path, "/api/user/keys/")
 }
 
 // httpClient returns an HTTP client that automatically adds the User-Agent header

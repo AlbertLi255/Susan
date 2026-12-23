@@ -961,7 +961,7 @@ func TestRunHandler_CloudAuthErrorOnShow_PrintsSigninMessage(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			if err := json.NewEncoder(w).Encode(map[string]string{
 				"error":      "unauthorized",
-				"signin_url": "https://ollama.com/signin",
+				"signin_url": "https://www.hisusan.cn/device",
 			}); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 			}
@@ -1010,7 +1010,7 @@ func TestRunHandler_CloudAuthErrorOnShow_PrintsSigninMessage(t *testing.T) {
 		t.Fatalf("expected sign-in guidance message, got %q", out)
 	}
 
-	if !strings.Contains(out, "https://ollama.com/signin") {
+	if !strings.Contains(out, "https://www.hisusan.cn/device") {
 		t.Fatalf("expected signin_url in output, got %q", out)
 	}
 }
@@ -1030,7 +1030,7 @@ func TestRunHandler_CloudAuthErrorOnGenerate_PrintsSigninMessage(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			if err := json.NewEncoder(w).Encode(map[string]string{
 				"error":      "unauthorized",
-				"signin_url": "https://ollama.com/signin",
+				"signin_url": "https://www.hisusan.cn/device",
 			}); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 			}
@@ -1068,7 +1068,7 @@ func TestRunHandler_CloudAuthErrorOnGenerate_PrintsSigninMessage(t *testing.T) {
 		t.Fatalf("expected sign-in guidance message, got %q", out)
 	}
 
-	if !strings.Contains(out, "https://ollama.com/signin") {
+	if !strings.Contains(out, "https://www.hisusan.cn/device") {
 		t.Fatalf("expected signin_url in output, got %q", out)
 	}
 }

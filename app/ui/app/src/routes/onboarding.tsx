@@ -1,5 +1,5 @@
 import Onboarding from "@/components/Onboarding";
-import { getSettings } from "@/api";
+import { getSettings, isAllowedLoginVerificationUrl } from "@/api";
 import { useSettings } from "@/hooks/useSettings";
 import { useUser } from "@/hooks/useUser";
 import { useDeviceSignin } from "@/hooks/useDeviceSignin";
@@ -120,6 +120,11 @@ function OnboardingRoute() {
     setSignInCode(initial.user_code ?? null);
     if (initial.verification_uri_complete) {
       const url = initial.verification_uri_complete;
+      if (!isAllowedLoginVerificationUrl(url)) {
+        setSignInError("Sign-in link host is not allowed");
+        setIsAwaitingAuth(false);
+        return;
+      }
       if (window.openURL) void window.openURL(url);
       else window.open(url, "_blank");
     }

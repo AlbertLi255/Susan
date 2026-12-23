@@ -1,5 +1,6 @@
 import type { ErrorEvent } from "@/gotypes";
 import { Display, type DisplayAction } from "@/components/ui/display";
+import { isAllowedLoginVerificationUrl } from "@/api";
 import { useUser } from "@/hooks/useUser";
 import { useDeviceSignin } from "@/hooks/useDeviceSignin";
 import { useEffect } from "react";
@@ -35,6 +36,9 @@ export const DisplayLogin = ({
     const initial = await deviceSignin.begin();
     if (initial?.verification_uri_complete) {
       const url = initial.verification_uri_complete;
+      if (!isAllowedLoginVerificationUrl(url)) {
+        return;
+      }
       if (window.openURL) void window.openURL(url);
       else window.open(url, "_blank");
     }

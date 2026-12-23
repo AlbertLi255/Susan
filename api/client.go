@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"runtime"
@@ -29,6 +30,7 @@ import (
 	"time"
 
 	"github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/envconfig"
 	"github.com/ollama/ollama/format"
 	"github.com/ollama/ollama/version"
@@ -147,6 +149,7 @@ func (c *Client) do(ctx context.Context, method, path string, reqData, respData 
 	if token != "" {
 		request.Header.Set("Authorization", token)
 	}
+	c.attachDaemonToken(request, path)
 
 	respObj, err := c.http.Do(request)
 	if err != nil {
@@ -169,6 +172,39 @@ func (c *Client) do(ctx context.Context, method, path string, reqData, respData 
 		}
 	}
 	return nil
+}
+
+// attachDaemonToken adds X-Susan-Daemon-Token for local account routes.
+// The token is read from ~/.susan/daemon.token and is never exposed to
+// browser JavaScript. It is sent only to a loopback daemon.
+func (c *Client) attachDaemonToken(request *http.Request, path string) {
+	if c == nil || c.base == nil || request == nil {
+		return
+	}
+	if !isLocalAccountAPIPath(path) || !isLoopbackHost(c.base.Hostname()) {
+		return
+	}
+	token, err := platform.LoadDaemonToken()
+	if err != nil || token == "" {
+		return
+	}
+	request.Header.Set(platform.DaemonTokenHeader, token)
+}
+
+func isLocalAccountAPIPath(path string) bool {
+	switch path {
+	case "/api/me", "/api/signout", "/api/signin/device", "/api/balance", "/api/usage":
+		return true
+	}
+	return strings.HasPrefix(path, "/api/user/keys/")
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 const maxBufferSize = 8 * format.MegaByte
