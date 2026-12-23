@@ -5,6 +5,7 @@ package ui
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -320,10 +321,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/version", ollamaProxy)
 	mux.Handle("GET /api/status", ollamaProxy)
 	mux.Handle("HEAD /api/version", ollamaProxy)
-	mux.Handle("POST /api/me", ollamaProxy)
-	mux.Handle("POST /api/signout", ollamaProxy)
-	mux.Handle("POST /api/signin/device", ollamaProxy)
-	mux.Handle("GET /api/signin/device", ollamaProxy)
+	accountProxy := s.requireAccountProxyAuth(ollamaProxy)
+	mux.Handle("POST /api/me", accountProxy)
+	mux.Handle("POST /api/signout", accountProxy)
+	mux.Handle("POST /api/signin/device", accountProxy)
+	mux.Handle("GET /api/signin/device", accountProxy)
 	mux.Handle("GET /api/experimental/model-recommendations", ollamaProxy)
 
 	// React app - catch all non-API routes and serve the React app
@@ -434,14 +436,14 @@ func (t *userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error
 }
 
 // injectDaemonAccountAuth adds the local daemon token to proxied account
-// requests. Browser JavaScript never sees ~/.susan/daemon.token. Origin is
-// stripped so daemon CORS tightening cannot break same-machine UI proxying
-// from an ephemeral Desktop UI port.
+// requests targeting a local daemon. Browser JavaScript never sees
+// ~/.susan/daemon.token. Origin is stripped so daemon CORS tightening cannot
+// break same-machine UI proxying from an ephemeral Desktop UI port.
 func injectDaemonAccountAuth(req *http.Request) {
 	if req == nil || req.URL == nil {
 		return
 	}
-	if !isLocalAccountAPIPath(req.URL.Path) {
+	if !isLocalAccountAPIPath(req.URL.Path) || !api.IsLocalDaemonHost(req.URL.Hostname()) {
 		return
 	}
 	token, err := platform.LoadDaemonToken()
@@ -449,6 +451,37 @@ func injectDaemonAccountAuth(req *http.Request) {
 		req.Header.Set(platform.DaemonTokenHeader, token)
 	}
 	req.Header.Del("Origin")
+}
+
+// requireAccountProxyAuth gates proxied account routes behind the UI session
+// cookie (or a valid X-Susan-Daemon-Token from native Go callers) so arbitrary
+// local processes cannot use the proxy to mint daemon-authenticated requests.
+func (s *Server) requireAccountProxyAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.Dev && !s.isAuthorizedAccountProxyRequest(r) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Token is required"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) isAuthorizedAccountProxyRequest(r *http.Request) bool {
+	if s.Token != "" {
+		if cookie, err := r.Cookie("token"); err == nil &&
+			subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.Token)) == 1 {
+			return true
+		}
+	}
+	if hdr := r.Header.Get(platform.DaemonTokenHeader); hdr != "" {
+		if token, err := platform.LoadDaemonToken(); err == nil && token != "" &&
+			subtle.ConstantTimeCompare([]byte(hdr), []byte(token)) == 1 {
+			return true
+		}
+	}
+	return false
 }
 
 func isLocalAccountAPIPath(path string) bool {

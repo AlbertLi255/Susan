@@ -20,6 +20,7 @@ import (
 	"github.com/ollama/ollama/app/store"
 	"github.com/ollama/ollama/app/ui/responses"
 	"github.com/ollama/ollama/app/updater"
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/cmd/launch"
 )
 
@@ -1408,5 +1409,101 @@ func TestSettingsPreservesConcurrentCodexDesktopAcknowledgment(t *testing.T) {
 	}
 	if !response.Settings.CodexDesktopUsed {
 		t.Error("settings response returned a stale acknowledgment")
+	}
+}
+
+func TestInjectDaemonAccountAuthOnlyForLocalHosts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	token, err := platform.EnsureDaemonToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	localReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:11434/api/me", nil)
+	localReq.Header.Set("Origin", "http://127.0.0.1:3001")
+	injectDaemonAccountAuth(localReq)
+	if got := localReq.Header.Get(platform.DaemonTokenHeader); got != token {
+		t.Fatalf("local request daemon token = %q, want token", got)
+	}
+	if got := localReq.Header.Get("Origin"); got != "" {
+		t.Fatalf("local request Origin = %q, want stripped", got)
+	}
+
+	remoteReq := httptest.NewRequest(http.MethodPost, "https://remote.example/api/me", nil)
+	remoteReq.Header.Set("Origin", "https://app.example")
+	injectDaemonAccountAuth(remoteReq)
+	if got := remoteReq.Header.Get(platform.DaemonTokenHeader); got != "" {
+		t.Fatalf("remote request leaked daemon token %q", got)
+	}
+	if got := remoteReq.Header.Get("Origin"); got != "https://app.example" {
+		t.Fatalf("remote request Origin = %q, want preserved", got)
+	}
+}
+
+func TestRequireAccountProxyAuth(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	daemonToken, err := platform.EnsureDaemonToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := &Server{Token: "ui-session-secret"}
+	called := false
+	handler := srv.requireAccountProxyAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// Missing cookie and daemon token -> 403
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/me", nil))
+	if rr.Code != http.StatusForbidden || called {
+		t.Fatalf("unauthenticated request: status=%d called=%v, want 403/false", rr.Code, called)
+	}
+
+	// Wrong cookie -> 403
+	req := httptest.NewRequest(http.MethodPost, "/api/me", nil)
+	req.AddCookie(&http.Cookie{Name: "token", Value: "wrong"})
+	rr = httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden || called {
+		t.Fatalf("wrong cookie: status=%d called=%v, want 403/false", rr.Code, called)
+	}
+
+	// Valid UI session cookie -> 200
+	req = httptest.NewRequest(http.MethodPost, "/api/me", nil)
+	req.AddCookie(&http.Cookie{Name: "token", Value: "ui-session-secret"})
+	rr = httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("valid cookie: status=%d called=%v, want 200/true", rr.Code, called)
+	}
+
+	// Valid X-Susan-Daemon-Token (native Go caller) -> 200
+	called = false
+	req = httptest.NewRequest(http.MethodPost, "/api/me", nil)
+	req.Header.Set(platform.DaemonTokenHeader, daemonToken)
+	rr = httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("valid daemon token: status=%d called=%v, want 200/true", rr.Code, called)
+	}
+}
+
+func TestInjectAllowedVerificationHosts(t *testing.T) {
+	in := []byte("<html><head><title>Susan</title></head><body></body></html>")
+	out := string(injectAllowedVerificationHosts(in, []string{"api.custom.example", "www.hisusan.cn"}))
+	want := `<script>window.__SUSAN_ALLOWED_VERIFICATION_HOSTS__ = ["api.custom.example","www.hisusan.cn"];</script>`
+	if !strings.Contains(out, want) {
+		t.Fatalf("output %q missing %q", out, want)
+	}
+	if strings.Index(out, want) > strings.Index(out, "</head>") {
+		t.Fatalf("script was not injected before </head>: %q", out)
 	}
 }

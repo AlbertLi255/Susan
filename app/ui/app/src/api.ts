@@ -175,8 +175,9 @@ export interface DeviceSigninStatus {
 }
 
 // isAllowedLoginVerificationUrl re-checks Device Flow login links before the
-// Desktop opens them. Only the host is restricted: SUSAN_DOT_COM, localhost,
-// and 127.0.0.1. Other external links are not subject to this allowlist.
+// Desktop opens them. When served by the Desktop UI server, it uses the same
+// runtime host allowlist as the daemon (CloudHost + SUSAN_DOT_COM_URL) plus
+// localhost and 127.0.0.1; otherwise it falls back to SUSAN_DOT_COM.
 export function isAllowedLoginVerificationUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
@@ -186,6 +187,13 @@ export function isAllowedLoginVerificationUrl(raw: string): boolean {
     const host = parsed.hostname.toLowerCase();
     if (host === "localhost" || host === "127.0.0.1") {
       return true;
+    }
+    const runtimeHosts =
+      typeof window !== "undefined"
+        ? window.__SUSAN_ALLOWED_VERIFICATION_HOSTS__
+        : undefined;
+    if (Array.isArray(runtimeHosts)) {
+      return runtimeHosts.some((h) => h.toLowerCase() === host);
     }
     const allowed = new URL(SUSAN_DOT_COM).hostname.toLowerCase();
     return host === allowed;

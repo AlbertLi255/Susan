@@ -128,6 +128,33 @@ describe("isAllowedLoginVerificationUrl", () => {
       false,
     );
   });
+
+  it("uses runtime injected hosts when present", () => {
+    const prevWindow = (globalThis as { window?: Window }).window;
+    (globalThis as { window?: Partial<Window> }).window = {
+      __SUSAN_ALLOWED_VERIFICATION_HOSTS__: [
+        "api.custom.example",
+        "portal.custom.example",
+      ],
+    };
+    try {
+      expect(
+        isAllowedLoginVerificationUrl(
+          "https://api.custom.example/device?user_code=K7PX-3MQD",
+        ),
+      ).toBe(true);
+      expect(
+        isAllowedLoginVerificationUrl(
+          "https://www.hisusan.cn/device?user_code=K7PX-3MQD",
+        ),
+      ).toBe(false);
+      expect(
+        isAllowedLoginVerificationUrl("http://127.0.0.1:3000/device?user_code=x"),
+      ).toBe(true);
+    } finally {
+      (globalThis as { window?: Window }).window = prevWindow;
+    }
+  });
 });
 
 describe("withLaunchParam", () => {

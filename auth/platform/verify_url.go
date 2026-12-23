@@ -50,7 +50,7 @@ func AllowedVerificationHost(host string) bool {
 	if host == "localhost" || host == "127.0.0.1" {
 		return true
 	}
-	for _, allowed := range allowedVerificationHosts() {
+	for _, allowed := range AllowedVerificationHosts() {
 		if host == allowed {
 			return true
 		}
@@ -58,7 +58,10 @@ func AllowedVerificationHost(host string) bool {
 	return false
 }
 
-func allowedVerificationHosts() []string {
+// AllowedVerificationHosts returns the lowercased non-loopback hostnames
+// permitted for Device Flow verification URLs (CloudHost and runtime
+// SUSAN_DOT_COM_URL / default domain).
+func AllowedVerificationHosts() []string {
 	hosts := make([]string, 0, 3)
 	if cloud := envconfig.CloudHost(); cloud != nil {
 		if h := strings.ToLower(cloud.Hostname()); h != "" {

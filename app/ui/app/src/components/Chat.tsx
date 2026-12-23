@@ -266,10 +266,15 @@ export default function Chat({ chatId }: { chatId: string }) {
                   error={chatError}
                   onDismiss={clearChatError}
                   href={
-                    chatError.details !== "susancloud_forbidden" &&
-                    user?.plan?.trim().toLowerCase() === "pro"
-                      ? `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`
-                      : `${SUSAN_DOT_COM.replace(/\/$/, "")}/pricing`
+                    (() => {
+                      const plan = user?.plan?.trim().toLowerCase() ?? "";
+                      const isPaidPlan = plan !== "" && plan !== "free";
+                      const base = SUSAN_DOT_COM.replace(/\/$/, "");
+                      return chatError.details !== "susancloud_forbidden" &&
+                        isPaidPlan
+                        ? `${base}/account/billing`
+                        : `${base}/pricing`;
+                    })()
                   }
                 />
               </div>

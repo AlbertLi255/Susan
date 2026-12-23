@@ -181,7 +181,7 @@ func (c *Client) attachDaemonToken(request *http.Request, path string) {
 	if c == nil || c.base == nil || request == nil {
 		return
 	}
-	if !isLocalAccountAPIPath(path) || !isLoopbackHost(c.base.Hostname()) {
+	if !isLocalAccountAPIPath(path) || !IsLocalDaemonHost(c.base.Hostname()) {
 		return
 	}
 	token, err := platform.LoadDaemonToken()
@@ -199,12 +199,15 @@ func isLocalAccountAPIPath(path string) bool {
 	return strings.HasPrefix(path, "/api/user/keys/")
 }
 
-func isLoopbackHost(host string) bool {
+// IsLocalDaemonHost reports whether host refers to the local machine for
+// sending X-Susan-Daemon-Token, including loopback names/IPs and unspecified
+// bind addresses such as 0.0.0.0 or ::.
+func IsLocalDaemonHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
 }
 
 const maxBufferSize = 8 * format.MegaByte

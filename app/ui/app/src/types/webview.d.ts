@@ -132,6 +132,8 @@ declare global {
     activateOllama?: () => void;
     /** Open an http(s) URL in the OS default browser. */
     openURL?: (url: string) => void | Promise<void>;
+    /** Runtime verification URL host allowlist injected by the UI server. */
+    __SUSAN_ALLOWED_VERIFICATION_HOSTS__?: string[];
     getClaudeDesktopStatus?: () => Promise<ClaudeDesktopStatus>;
     getClaudeDesktopConnectionSummary?: () => Promise<ClaudeDesktopStatus>;
     getClaudeDesktopRequestCount?: () => Promise<number>;
