@@ -16,7 +16,7 @@ const accountCheckTimeout = 3 * time.Second
 
 var (
 	// DefaultUpgradeURL is the fixed destination for subscription upgrades.
-	DefaultUpgradeURL = susanWebBase() + "/account/billing"
+	DefaultUpgradeURL = susanWebBase() + "/pricing"
 	// DefaultBillingURL is where paid-plan users top up their balance.
 	DefaultBillingURL = susanWebBase() + "/account/billing"
 )

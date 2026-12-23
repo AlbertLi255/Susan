@@ -17,7 +17,7 @@ export const DisplayUpgrade = ({
   className,
   message,
   label = "Upgrade",
-  href = `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`,
+  href = `${SUSAN_DOT_COM.replace(/\/$/, "")}/pricing`,
 }: DisplayUpgradeProps) => {
   if (!error || error.code !== "usage_limit_upgrade") return null;
 

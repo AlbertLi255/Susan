@@ -668,11 +668,12 @@ func (s *Server) getError(err error) responses.ErrorEvent {
 
 	errStr := err.Error()
 
-	if api.UsageLimitHit(err) != "" {
+	if class := api.UsageLimitHit(err); class != "" {
 		return responses.ErrorEvent{
 			EventName: "error",
 			Error:     "You've reached your usage limit, please upgrade to continue",
 			Code:      "usage_limit_upgrade",
+			Details:   string(class),
 		}
 	}
 

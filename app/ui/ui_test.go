@@ -749,6 +749,9 @@ func TestGetError402ReturnsUsageLimitUpgrade(t *testing.T) {
 	if got.Code != "usage_limit_upgrade" {
 		t.Errorf("getError(402) code = %q, want usage_limit_upgrade", got.Code)
 	}
+	if got.Details != string(api.UsageUpgradePaymentRequired) {
+		t.Errorf("getError(402) details = %q, want %q", got.Details, api.UsageUpgradePaymentRequired)
+	}
 }
 
 // AT-5.4-b: susancloud 403 → usage_limit_upgrade
@@ -762,6 +765,9 @@ func TestGetErrorSusancloud403ReturnsUsageLimitUpgrade(t *testing.T) {
 	got := server.getError(err)
 	if got.Code != "usage_limit_upgrade" {
 		t.Errorf("getError(susancloud 403) code = %q, want usage_limit_upgrade", got.Code)
+	}
+	if got.Details != string(api.UsageUpgradeSusancloudForbidden) {
+		t.Errorf("getError(susancloud 403) details = %q, want %q", got.Details, api.UsageUpgradeSusancloudForbidden)
 	}
 }
 
