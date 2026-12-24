@@ -5,11 +5,15 @@ vi.mock("./lib/susan-client", () => ({
 }));
 
 import {
+  disconnectUser,
   fetchConnectUrl,
   getClaudeDesktopAvailableModels,
   getClaudeDesktopModelsSettings,
   getCodexDesktopModelsSettings,
+  getDeviceSigninStatus,
   getIntegrationStatuses,
+  isAllowedLoginVerificationUrl,
+  startDeviceSignin,
   withLaunchParam,
 } from "./api";
 
@@ -54,23 +58,174 @@ describe("fetchConnectUrl", () => {
     vi.unstubAllGlobals();
   });
 
-  it("requests a desktop handoff after account creation", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            signin_url:
-              "https://susan.com/connect?name=MacBook&key=public-key",
-          }),
-          { status: 401 },
-        ),
+  it("starts device flow instead of reading signin_url from /api/me", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          state: "pending",
+          user_code: "K7PX-3MQD",
+          verification_uri_complete:
+            "http://localhost:3000/device?user_code=K7PX-3MQD",
+        }),
+        { status: 200 },
       ),
     );
+    vi.stubGlobal("fetch", fetch);
 
     await expect(fetchConnectUrl()).resolves.toBe(
-      "https://susan.com/connect?name=MacBook&key=public-key&launch=true",
+      "http://localhost:3000/device?user_code=K7PX-3MQD&launch=true",
     );
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:3001/api/signin/device",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it.each([null, {}, { state: "unknown" }])(
+    "rejects a malformed device sign-in response (%j)",
+    async (body) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+      await expect(fetchConnectUrl()).rejects.toThrow(
+        "Invalid device sign-in response",
+      );
+    },
+  );
+
+  it("reports a missing verification link", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response('{"state":"pending"}')),
+    );
+    await expect(fetchConnectUrl()).rejects.toThrow(
+      "Failed to fetch connect URL",
+    );
+  });
+});
+
+describe("device sign-in verification links", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["authorized", "denied", "pending"])(
+    "strips both URLs and reports a security error for %s",
+    async (state) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              state,
+              verification_uri: "https://evil.example/device",
+              verification_uri_complete:
+                "http://localhost:3000/device?user_code=test",
+              error: "Previous status message",
+            }),
+          ),
+        ),
+      );
+      await expect(getDeviceSigninStatus()).resolves.toMatchObject({
+        state: "failed",
+        verification_uri: undefined,
+        verification_uri_complete: undefined,
+        error: "Sign-in link host is not allowed",
+      });
+    },
+  );
+
+  it("tags an allowed base verification URL for Desktop", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            '{"state":"pending","verification_uri":"http://localhost:3000/device"}',
+          ),
+        ),
+    );
+    await expect(startDeviceSignin()).resolves.toMatchObject({
+      state: "pending",
+      verification_uri: "http://localhost:3000/device?launch=true",
+    });
+  });
+});
+
+describe("disconnectUser", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("revokes the current device on sign out", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await disconnectUser();
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:3001/api/signout",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ revoke: true }),
+      }),
+    );
+  });
+});
+
+describe("isAllowedLoginVerificationUrl", () => {
+  it("allows the configured Susan host and local debug hosts", () => {
+    expect(
+      isAllowedLoginVerificationUrl(
+        "https://www.hisusan.cn/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedLoginVerificationUrl(
+        "http://localhost:3000/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedLoginVerificationUrl(
+        "http://127.0.0.1:8000/device?user_code=K7PX-3MQD",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects unexpected hosts", () => {
+    expect(
+      isAllowedLoginVerificationUrl("https://evil.example/device?user_code=x"),
+    ).toBe(false);
+    expect(isAllowedLoginVerificationUrl("https://ollama.com/signin")).toBe(
+      false,
+    );
+  });
+
+  it("uses runtime injected hosts when present", () => {
+    const prevWindow = (globalThis as { window?: Window }).window;
+    (globalThis as { window?: Partial<Window> }).window = {
+      __SUSAN_ALLOWED_VERIFICATION_HOSTS__: [
+        "api.custom.example",
+        "portal.custom.example",
+      ],
+    };
+    try {
+      expect(
+        isAllowedLoginVerificationUrl(
+          "https://api.custom.example/device?user_code=K7PX-3MQD",
+        ),
+      ).toBe(true);
+      expect(
+        isAllowedLoginVerificationUrl(
+          "https://www.hisusan.cn/device?user_code=K7PX-3MQD",
+        ),
+      ).toBe(false);
+      expect(
+        isAllowedLoginVerificationUrl("http://127.0.0.1:3000/device?user_code=x"),
+      ).toBe(true);
+    } finally {
+      (globalThis as { window?: Window }).window = prevWindow;
+    }
   });
 });
 

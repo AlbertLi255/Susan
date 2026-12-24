@@ -181,6 +181,12 @@ func TestSigninDeviceAPI(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SUSAN_CLOUD_HOST", srv.URL)
 	generateDaemonTestKeypair(t, home)
+	if err := platform.EnsurePrivateKey(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		t.Fatal(err)
+	}
 
 	var s Server
 	router, err := s.GenerateRoutes()
@@ -191,6 +197,7 @@ func TestSigninDeviceAPI(t *testing.T) {
 	postReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/signin/device", strings.NewReader(`{"client_name":"Susan CLI"}`))
 	postReq.RemoteAddr = "127.0.0.1:1234"
 	postReq.Header.Set("Content-Type", "application/json")
+	attachDaemonToken(t, postReq)
 	postRec := httptest.NewRecorder()
 	router.ServeHTTP(postRec, postReq)
 
@@ -214,6 +221,7 @@ func TestSigninDeviceAPI(t *testing.T) {
 	for time.Now().Before(deadline) {
 		getReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/signin/device", nil)
 		getReq.RemoteAddr = "127.0.0.1:1234"
+		attachDaemonToken(t, getReq)
 		getRec := httptest.NewRecorder()
 		router.ServeHTTP(getRec, getReq)
 
@@ -237,9 +245,13 @@ func TestSigninDeviceAPI(t *testing.T) {
 }
 
 func TestSigninDeviceRequiresCloudHost(t *testing.T) {
-	t.Setenv("USERPROFILE", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("HOME", home)
 	t.Setenv("SUSAN_CLOUD_HOST", "")
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		t.Fatal(err)
+	}
 
 	var s Server
 	router, err := s.GenerateRoutes()
@@ -250,6 +262,7 @@ func TestSigninDeviceRequiresCloudHost(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/signin/device", strings.NewReader(`{}`))
 	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header.Set("Content-Type", "application/json")
+	attachDaemonToken(t, req)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 

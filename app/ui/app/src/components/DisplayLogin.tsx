@@ -1,8 +1,9 @@
 import type { ErrorEvent } from "@/gotypes";
 import { Display, type DisplayAction } from "@/components/ui/display";
+import { isAllowedLoginVerificationUrl } from "@/api";
 import { useUser } from "@/hooks/useUser";
 import { useDeviceSignin } from "@/hooks/useDeviceSignin";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface DisplayLoginProps {
   error: ErrorEvent | null;
@@ -19,6 +20,7 @@ export const DisplayLogin = ({
 }: DisplayLoginProps) => {
   const { isAuthenticated } = useUser();
   const deviceSignin = useDeviceSignin();
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthenticated && deviceSignin.isPending) {
@@ -32,11 +34,27 @@ export const DisplayLogin = ({
     return null;
 
   const handleSignIn = async () => {
-    const initial = await deviceSignin.begin();
-    if (initial?.verification_uri_complete) {
-      const url = initial.verification_uri_complete;
-      if (window.openURL) void window.openURL(url);
+    setSignInError(null);
+    try {
+      const initial = await deviceSignin.begin();
+      if (!initial) return; // The hook exposes the failure through its error state.
+
+      const url = initial.verification_uri_complete || initial.verification_uri;
+      if (!url) {
+        if (initial.state === "pending") {
+          setSignInError("No sign-in link was returned. Please try again.");
+        }
+        return;
+      }
+      if (!isAllowedLoginVerificationUrl(url)) {
+        deviceSignin.reset();
+        setSignInError("Sign-in link host is not allowed");
+        return;
+      }
+      if (window.openURL) await window.openURL(url);
       else window.open(url, "_blank");
+    } catch {
+      setSignInError("Unable to start sign in. Please try again.");
     }
   };
 
@@ -46,6 +64,7 @@ export const DisplayLogin = ({
   };
 
   const state = deviceSignin.status?.state;
+  const actionError = signInError || deviceSignin.error;
 
   return (
     <Display
@@ -63,6 +82,11 @@ export const DisplayLogin = ({
           in your browser.
         </p>
       )}
+      {actionError && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {actionError}
+        </p>
+      )}
       {state === "denied" && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           Authorization was denied. Please try again.
@@ -71,6 +95,11 @@ export const DisplayLogin = ({
       {state === "expired" && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           The verification code has expired. Please try again.
+        </p>
+      )}
+      {state === "failed" && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {deviceSignin.status?.error || "Sign in failed. Please try again."}
         </p>
       )}
     </Display>

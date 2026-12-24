@@ -26,6 +26,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useSelectedModel } from "@/hooks/useSelectedModel";
+import { useUser } from "@/hooks/useUser";
 import { useHasVisionCapability } from "@/hooks/useModelCapabilities";
 import { SUSAN_DOT_COM } from "@/lib/config";
 import { Message } from "@/gotypes";
@@ -36,6 +37,7 @@ export default function Chat({ chatId }: { chatId: string }) {
   const chatQuery = useChat(chatId === "new" ? "" : chatId);
   const chatErrorQuery = useChatError(chatId === "new" ? "" : chatId);
   const { selectedModel } = useSelectedModel(chatId);
+  const { user } = useUser();
   const hasVisionCapability = useHasVisionCapability(selectedModel?.model);
   const shouldShowStaleDisplay = useShouldShowStaleDisplay(selectedModel);
   const dismissStaleModel = useDismissStaleModel();
@@ -263,7 +265,17 @@ export default function Chat({ chatId }: { chatId: string }) {
                 <DisplayUpgrade
                   error={chatError}
                   onDismiss={clearChatError}
-                  href={`${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`}
+                  href={
+                    (() => {
+                      const plan = user?.plan?.trim().toLowerCase() ?? "";
+                      const isPaidPlan = plan !== "" && plan !== "free";
+                      const base = SUSAN_DOT_COM.replace(/\/$/, "");
+                      return chatError.details !== "susancloud_forbidden" &&
+                        isPaidPlan
+                        ? `${base}/account/billing`
+                        : `${base}/pricing`;
+                    })()
+                  }
                 />
               </div>
             )}

@@ -29,6 +29,7 @@ import (
 	"github.com/ollama/ollama/app/ui"
 	"github.com/ollama/ollama/app/updater"
 	"github.com/ollama/ollama/app/version"
+	"github.com/ollama/ollama/auth/platform"
 )
 
 var (
@@ -432,7 +433,7 @@ func checkUserLoggedIn(uiServerPort int) (string, bool) {
 		return "", false
 	}
 
-	resp, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d/api/me", uiServerPort), "application/json", nil)
+	resp, err := postLocalAccountAPI("/api/me", nil)
 	if err != nil {
 		slog.Debug("failed to call local auth endpoint", "error", err)
 		return "", false
@@ -465,31 +466,57 @@ func checkUserLoggedIn(uiServerPort int) (string, bool) {
 	return user.Name, true
 }
 
-// fetchSigninURL returns the signin_url field from /api/me's 401 response.
+// fetchSigninURL starts Device Flow through POST /api/signin/device.
+// /api/me 401 no longer includes signin_url.
 func fetchSigninURL() string {
 	if uiServerPort == 0 {
 		return ""
 	}
 
-	resp, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d/api/me", uiServerPort), "application/json", nil)
+	resp, err := postLocalAccountAPI("/api/signin/device", strings.NewReader(`{"client_name":"Susan Desktop"}`))
 	if err != nil {
-		slog.Error("failed to call local auth endpoint", "error", err)
+		slog.Error("failed to start local device sign-in", "error", err)
 		return ""
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusUnauthorized {
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("device sign-in start failed", "status", resp.StatusCode)
 		return ""
 	}
 
 	var body struct {
-		SigninURL string `json:"signin_url"`
+		VerificationURIComplete string `json:"verification_uri_complete"`
+		VerificationURI         string `json:"verification_uri"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		slog.Error("failed to parse auth response", "error", err)
+		slog.Error("failed to parse device sign-in response", "error", err)
 		return ""
 	}
-	return body.SigninURL
+	loginURL := body.VerificationURIComplete
+	if loginURL == "" {
+		loginURL = body.VerificationURI
+	}
+	if err := platform.ValidateVerificationURL(loginURL); err != nil {
+		slog.Error("refusing to open sign-in link", "error", err)
+		return ""
+	}
+	return loginURL
+}
+
+// postLocalAccountAPI talks to the Desktop UI same-origin proxy. The proxy
+// injects X-Susan-Daemon-Token; native requests also send it so a direct
+// daemon call would still authenticate. The token is never exposed to JS.
+func postLocalAccountAPI(path string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d%s", uiServerPort, path), body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token, err := platform.LoadDaemonToken(); err == nil && token != "" {
+		req.Header.Set(platform.DaemonTokenHeader, token)
+	}
+	return http.DefaultClient.Do(req)
 }
 
 // handleConnectURLScheme opens the device flow sign-in URL in the browser
@@ -506,7 +533,22 @@ func handleConnectURLScheme() {
 		return
 	}
 
+	if err := platform.ValidateVerificationURL(signinURL); err != nil {
+		slog.Error("refusing to open sign-in link", "error", err)
+		return
+	}
+
 	openInBrowser(signinURL)
+}
+
+// isLoginVerificationURL reports whether raw is a Device Flow /device link.
+// Other external URLs are left unrestricted.
+func isLoginVerificationURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(parsed.Path, "/device")
 }
 
 // openInBrowser opens the specified URL in the default browser

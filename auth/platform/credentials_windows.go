@@ -12,6 +12,14 @@ import (
 // inherited) ACL granting full control only to the current user and the local
 // SYSTEM account, removing inherited Everyone/Users access.
 func hardenCredentialsFile(path string) error {
+	return setProtectedDACL(path, windows.NO_INHERITANCE)
+}
+
+func hardenCredentialsDir(path string) error {
+	return setProtectedDACL(path, windows.SUB_CONTAINERS_AND_OBJECTS_INHERIT)
+}
+
+func setProtectedDACL(path string, inheritance uint32) error {
 	u, err := user.Current()
 	if err != nil {
 		return err
@@ -31,6 +39,7 @@ func hardenCredentialsFile(path string) error {
 		{
 			AccessPermissions: windows.GENERIC_ALL,
 			AccessMode:        windows.GRANT_ACCESS,
+			Inheritance:       inheritance,
 			Trustee: windows.TRUSTEE{
 				TrusteeForm:  windows.TRUSTEE_IS_SID,
 				TrusteeType:  windows.TRUSTEE_IS_USER,
@@ -40,6 +49,7 @@ func hardenCredentialsFile(path string) error {
 		{
 			AccessPermissions: windows.GENERIC_ALL,
 			AccessMode:        windows.GRANT_ACCESS,
+			Inheritance:       inheritance,
 			Trustee: windows.TRUSTEE{
 				TrusteeForm:  windows.TRUSTEE_IS_SID,
 				TrusteeType:  windows.TRUSTEE_IS_USER,

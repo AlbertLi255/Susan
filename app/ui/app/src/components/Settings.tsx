@@ -42,6 +42,7 @@ import {
   updateCloudSetting,
   updateSettings,
   getInferenceCompute,
+  isAllowedLoginVerificationUrl,
 } from "@/api";
 
 function AnimatedDots() {
@@ -395,6 +396,10 @@ export default function Settings() {
     }
     if (initial.verification_uri_complete) {
       const url = initial.verification_uri_complete;
+      if (!isAllowedLoginVerificationUrl(url)) {
+        setConnectionError("Sign-in link host is not allowed");
+        return;
+      }
       if (window.openURL) void window.openURL(url);
       else window.open(url, "_blank");
     }
@@ -475,7 +480,7 @@ export default function Settings() {
                             color="dark"
                             className="px-3 py-2 text-sm font-medium bg-black/90 backdrop-blur-sm text-white rounded-lg border border-white/10 shadow-2xl transition-all duration-300 ease-out relative overflow-hidden group"
                             onClick={() => {
-                              const url = `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`;
+                              const url = `${SUSAN_DOT_COM.replace(/\/$/, "")}/pricing`;
                               if (window.openURL) void window.openURL(url);
                               else window.open(url, "_blank");
                             }}

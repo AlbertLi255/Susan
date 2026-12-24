@@ -5,6 +5,7 @@ package ui
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,7 @@ import (
 	"github.com/ollama/ollama/app/updater"
 	"github.com/ollama/ollama/app/version"
 	ollamaAuth "github.com/ollama/ollama/auth"
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/cmd/launch"
 	"github.com/ollama/ollama/envconfig"
 	"github.com/ollama/ollama/manifest"
@@ -175,6 +177,7 @@ func (s *Server) ollamaProxy() http.Handler {
 				newProxy.Director = func(req *http.Request) {
 					originalDirector(req)
 					req.Host = target.Host
+					injectDaemonAccountAuth(req)
 					s.log().Debug("proxying request", "method", req.Method, "path", req.URL.Path, "target", target.Host)
 				}
 
@@ -318,10 +321,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/version", ollamaProxy)
 	mux.Handle("GET /api/status", ollamaProxy)
 	mux.Handle("HEAD /api/version", ollamaProxy)
-	mux.Handle("POST /api/me", ollamaProxy)
-	mux.Handle("POST /api/signout", ollamaProxy)
-	mux.Handle("POST /api/signin/device", ollamaProxy)
-	mux.Handle("GET /api/signin/device", ollamaProxy)
+	accountProxy := s.requireAccountProxyAuth(ollamaProxy)
+	mux.Handle("POST /api/me", accountProxy)
+	mux.Handle("POST /api/signout", accountProxy)
+	mux.Handle("POST /api/signin/device", accountProxy)
+	mux.Handle("GET /api/signin/device", accountProxy)
 	mux.Handle("GET /api/experimental/model-recommendations", ollamaProxy)
 
 	// React app - catch all non-API routes and serve the React app
@@ -427,7 +431,84 @@ func (t *userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error
 	r := req.Clone(req.Context())
 	r.Header.Set("User-Agent", userAgent())
 	r.Header.Set(api.ClientKindHeader, "desktop")
+	injectDaemonAccountAuth(r)
 	return t.base.RoundTrip(r)
+}
+
+// injectDaemonAccountAuth adds the local daemon token to proxied account
+// requests targeting a local daemon. Browser JavaScript never sees
+// ~/.susan/daemon.token. Origin is stripped so daemon CORS tightening cannot
+// break same-machine UI proxying from an ephemeral Desktop UI port.
+// Incoming X-Susan-Daemon-Token is always removed first so a native caller
+// cannot leak the local credential to a non-local SUSAN_HOST.
+func injectDaemonAccountAuth(req *http.Request) {
+	if req == nil || req.URL == nil {
+		return
+	}
+	req.Header.Del(platform.DaemonTokenHeader)
+	if !isLocalAccountAPIPath(req.URL.Path) || !api.IsLocalDaemonHost(req.URL.Hostname()) {
+		return
+	}
+	token, err := platform.LoadDaemonToken()
+	if err == nil && token != "" {
+		req.Header.Set(platform.DaemonTokenHeader, token)
+	}
+	req.Header.Del("Origin")
+}
+
+// requireAccountProxyAuth gates proxied account routes behind the UI session
+// cookie (or a valid X-Susan-Daemon-Token from native Go callers) so arbitrary
+// local processes cannot use the proxy to mint daemon-authenticated requests.
+// Development mode still requires auth: Dev enables permissive CORS, so a
+// cross-site page could otherwise trigger sign-out or device sign-in.
+func (s *Server) requireAccountProxyAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.isAuthorizedAccountProxyRequest(r) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Token is required"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) isAuthorizedAccountProxyRequest(r *http.Request) bool {
+	if s.Token != "" {
+		if cookie, err := r.Cookie("token"); err == nil &&
+			subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.Token)) == 1 {
+			return true
+		}
+	}
+	if hdr := r.Header.Get(platform.DaemonTokenHeader); hdr != "" {
+		if token, err := platform.LoadDaemonToken(); err == nil && token != "" &&
+			subtle.ConstantTimeCompare([]byte(hdr), []byte(token)) == 1 {
+			return true
+		}
+	}
+	// Vite serves the Dev UI from :5173, so the session cookie is not sent to
+	// the UI API on :3001. Allow that local Origin only; a cross-site page
+	// cannot forge it.
+	if s.Dev && isDevUIOrigin(r.Header.Get("Origin")) {
+		return true
+	}
+	return false
+}
+
+func isDevUIOrigin(origin string) bool {
+	switch strings.TrimSpace(origin) {
+	case "http://localhost:5173", "http://127.0.0.1:5173":
+		return true
+	}
+	return false
+}
+
+func isLocalAccountAPIPath(path string) bool {
+	switch path {
+	case "/api/me", "/api/signout", "/api/signin/device", "/api/balance", "/api/usage":
+		return true
+	}
+	return strings.HasPrefix(path, "/api/user/keys/")
 }
 
 // httpClient returns an HTTP client that automatically adds the User-Agent header
@@ -639,11 +720,12 @@ func (s *Server) getError(err error) responses.ErrorEvent {
 
 	errStr := err.Error()
 
-	if api.UsageLimitHit(err) != "" {
+	if class := api.UsageLimitHit(err); class != "" {
 		return responses.ErrorEvent{
 			EventName: "error",
 			Error:     "You've reached your usage limit, please upgrade to continue",
 			Code:      "usage_limit_upgrade",
+			Details:   string(class),
 		}
 	}
 

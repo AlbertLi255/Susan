@@ -39,6 +39,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/ollama/ollama/api"
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/cmd/config"
 	"github.com/ollama/ollama/cmd/launch"
 	"github.com/ollama/ollama/cmd/tui"
@@ -140,6 +141,11 @@ func convertSelectionItemUpdates(updates <-chan []launch.SelectionItem) <-chan [
 // may be opened on another device (e.g. over SSH), so the verification code is
 // shown separately for the user to compare on the authorization page.
 func printSigninInstructions(signinURL string) {
+	if err := platform.ValidateVerificationURL(signinURL); err != nil {
+		fmt.Println("The sign-in link was rejected because its host is not allowed.")
+		fmt.Println()
+		return
+	}
 	fmt.Printf("Open this link to sign in, then run the command again:\n    %s\n", signinURL)
 	if u, err := url.Parse(signinURL); err == nil {
 		if code := u.Query().Get("user_code"); code != "" {
@@ -147,6 +153,23 @@ func printSigninInstructions(signinURL string) {
 		}
 	}
 	fmt.Println()
+}
+
+// startLocalDeviceSignin asks the daemon to start Device Flow. /api/me 401
+// no longer returns signin_url, so CLI hints must call this explicitly.
+func startLocalDeviceSignin(ctx context.Context, client *api.Client) (string, error) {
+	resp, err := client.StartDeviceSignin(ctx, &api.DeviceSigninRequest{ClientName: "Susan CLI"})
+	if err != nil {
+		return "", err
+	}
+	link := resp.VerificationURIComplete
+	if link == "" {
+		link = resp.VerificationURI
+	}
+	if err := platform.ValidateVerificationURL(link); err != nil {
+		return "", err
+	}
+	return link, nil
 }
 
 // ensureThinkingSupport emits a warning if the model does not advertise thinking support
@@ -1094,8 +1117,8 @@ func PushHandler(cmd *cobra.Command, args []string) error {
 				fmt.Println("You need to be signed in to push models to ollama.com.")
 				fmt.Println()
 
-				if aErr.SigninURL != "" {
-					printSigninInstructions(aErr.SigninURL)
+				if link, startErr := startLocalDeviceSignin(cmd.Context(), client); startErr == nil {
+					printSigninInstructions(link)
 				}
 				return nil
 			}
@@ -2226,12 +2249,15 @@ func initializeKeypair() error {
 			return err
 		}
 
-		if err := os.MkdirAll(filepath.Dir(privKeyPath), 0o755); err != nil {
+		if _, err := platform.EnsureSusanDir(); err != nil {
 			return fmt.Errorf("could not create directory %w", err)
 		}
 
 		if err := os.WriteFile(privKeyPath, pem.EncodeToMemory(privateKeyBytes), 0o600); err != nil {
 			return err
+		}
+		if err := platform.HardenPrivateFile(privKeyPath); err != nil {
+			return fmt.Errorf("could not secure private key: %w", err)
 		}
 
 		sshPublicKey, err := ssh.NewPublicKey(cryptoPublicKey)
@@ -2246,6 +2272,10 @@ func initializeKeypair() error {
 		}
 
 		fmt.Printf("Your new public key is: \n\n%s\n", publicKeyBytes)
+	}
+
+	if err := platform.EnsurePrivateKey(); err != nil {
+		return fmt.Errorf("refusing to use insecure login keys: %w", err)
 	}
 	return nil
 }

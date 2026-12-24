@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,15 +16,6 @@ func currentCloudHost(t *testing.T) string {
 	return os.Getenv("SUSAN_CLOUD_HOST")
 }
 
-func extractJSONString(body, key string) string {
-	var m map[string]any
-	if err := json.Unmarshal([]byte(body), &m); err != nil {
-		return ""
-	}
-	v, _ := m[key].(string)
-	return v
-}
-
 func setupAccountTest(t *testing.T, cfg mockPlatformConfig) (http.Handler, *mockPlatformCounters) {
 	t.Helper()
 
@@ -36,8 +26,14 @@ func setupAccountTest(t *testing.T, cfg mockPlatformConfig) (http.Handler, *mock
 	t.Setenv("HOME", home)
 	t.Setenv("SUSAN_CLOUD_HOST", srv.URL)
 	generateDaemonTestKeypair(t, home)
+	if err := platform.EnsurePrivateKey(); err != nil {
+		t.Fatal(err)
+	}
 
 	platform.DefaultManager().Reset()
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		t.Fatal(err)
+	}
 
 	router, err := (&Server{}).GenerateRoutes()
 	if err != nil {
@@ -46,12 +42,22 @@ func setupAccountTest(t *testing.T, cfg mockPlatformConfig) (http.Handler, *mock
 	return router, counters
 }
 
+func attachDaemonToken(t *testing.T, req *http.Request) {
+	t.Helper()
+	token, err := platform.LoadDaemonToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set(platform.DaemonTokenHeader, token)
+}
+
 func postToRouter(t *testing.T, router http.Handler, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1"+path, strings.NewReader(body))
 	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header.Set("Content-Type", "application/json")
+	attachDaemonToken(t, req)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	return rec
@@ -73,7 +79,7 @@ func writeAccountCredentials(t *testing.T, srvURL, accessToken string, expiresAt
 	}
 }
 
-func TestWhoamiUnauthorizedIncludesSigninURL(t *testing.T) {
+func TestWhoamiUnauthorizedDoesNotStartDeviceFlow(t *testing.T) {
 	router, counters := setupAccountTest(t, mockPlatformConfig{})
 
 	rec := postToRouter(t, router, "/api/me", "{}")
@@ -85,21 +91,18 @@ func TestWhoamiUnauthorizedIncludesSigninURL(t *testing.T) {
 	if !strings.Contains(body, `"error":"unauthorized"`) {
 		t.Errorf("body = %q, want unauthorized error", body)
 	}
-	signinURL := extractJSONString(body, "signin_url")
-	if !strings.Contains(signinURL, "/device?user_code=") {
-		t.Errorf("signin_url = %q, want a device flow complete link", signinURL)
+	if strings.Contains(body, "signin_url") {
+		t.Errorf("body = %q, want no signin_url", body)
+	}
+
+	status := platform.DefaultManager().CurrentStatus()
+	if status.State != platform.StateIdle {
+		t.Errorf("device flow state = %q, want idle", status.State)
 	}
 
 	// The profile endpoint must never be called when there are no credentials.
 	if counters.profileHits != 0 {
 		t.Errorf("profile endpoint was hit %d times, want 0", counters.profileHits)
-	}
-
-	// A second 401 reuses the in-progress flow and returns the same URL.
-	rec2 := postToRouter(t, router, "/api/me", "{}")
-	signinURL2 := extractJSONString(rec2.Body.String(), "signin_url")
-	if signinURL2 != signinURL {
-		t.Errorf("second signin_url = %q, want same as %q", signinURL2, signinURL)
 	}
 }
 

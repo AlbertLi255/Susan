@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/ollama/ollama/auth/platform"
 	"github.com/ollama/ollama/envconfig"
 )
 
@@ -21,6 +22,12 @@ func TestReportingPassthrough(t *testing.T) {
 	envconfig.ReloadServerConfig()
 	t.Cleanup(envconfig.ReloadServerConfig)
 	writeTestSusanPrivateKey(t, testHome)
+	if err := platform.EnsurePrivateKey(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		t.Fatal(err)
+	}
 
 	originalBaseURL, originalSigningHost := cloudProxyBaseURL, cloudProxySigningHostOverride
 	cloudProxySigningHostOverride = "127.0.0.1"
@@ -88,6 +95,7 @@ func TestReportingPassthrough(t *testing.T) {
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path+"?ts=old&"+tt.query, nil)
 			req.Header.Set("Authorization", "Bearer caller-credential")
+			attachDaemonToken(t, req)
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, req)
 
@@ -137,6 +145,9 @@ func TestReportingLocalErrors(t *testing.T) {
 	setTestHome(t, t.TempDir())
 	envconfig.ReloadServerConfig()
 	t.Cleanup(envconfig.ReloadServerConfig)
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		t.Fatal(err)
+	}
 
 	originalSignRequest := cloudProxySignRequest
 	t.Cleanup(func() {
@@ -184,6 +195,7 @@ func TestReportingLocalErrors(t *testing.T) {
 
 					req := httptest.NewRequestWithContext(t.Context(), tt.method, "/api/"+endpoint, nil)
 					req.Header.Set("Authorization", "Bearer caller-credential")
+					attachDaemonToken(t, req)
 					w := httptest.NewRecorder()
 					router.ServeHTTP(w, req)
 					if w.Code != tt.status {

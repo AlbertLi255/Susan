@@ -165,7 +165,7 @@ func (*appCallbacks) Signout() {
 		return
 	}
 
-	resp, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d/api/signout", uiServerPort), "application/json", nil)
+	resp, err := postLocalAccountAPI("/api/signout", strings.NewReader(`{"revoke":true}`))
 	if err != nil {
 		slog.Error("failed to call signout endpoint", "error", err)
 		return

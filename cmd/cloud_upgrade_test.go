@@ -12,6 +12,16 @@ import (
 )
 
 func TestCloudUpgradeURL(t *testing.T) {
+	if launch.DefaultUpgradeURL == launch.DefaultBillingURL {
+		t.Fatalf("DefaultUpgradeURL and DefaultBillingURL must differ, both are %q", launch.DefaultUpgradeURL)
+	}
+	if !strings.HasSuffix(launch.DefaultUpgradeURL, "/pricing") {
+		t.Fatalf("DefaultUpgradeURL = %q, want /pricing suffix", launch.DefaultUpgradeURL)
+	}
+	if !strings.HasSuffix(launch.DefaultBillingURL, "/account/billing") {
+		t.Fatalf("DefaultBillingURL = %q, want /account/billing suffix", launch.DefaultBillingURL)
+	}
+
 	plan := func(p string) func(context.Context) string {
 		return func(context.Context) string { return p }
 	}
@@ -43,6 +53,12 @@ func TestCloudUpgradeURL(t *testing.T) {
 			name: "403 susancloud upgrades",
 			err:  api.StatusError{StatusCode: http.StatusForbidden, ErrorMessage: "Pro plan required for susancloud models / susancloud 模型需 Pro 档"},
 			plan: "free",
+			want: launch.DefaultUpgradeURL,
+		},
+		{
+			name: "403 susancloud pro plan still upgrades",
+			err:  api.StatusError{StatusCode: http.StatusForbidden, ErrorMessage: "Pro plan required for susancloud models / susancloud 模型需 Pro 档"},
+			plan: "pro",
 			want: launch.DefaultUpgradeURL,
 		},
 		{

@@ -5,11 +5,14 @@ package ui
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/ollama/ollama/auth/platform"
 )
 
 //go:embed app/dist
@@ -24,10 +27,12 @@ func (s *Server) appHandler() http.Handler {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
-		if _, err := fsys.Open(p); err == nil {
-			// Serve the file directly
-			fileServer.ServeHTTP(w, r)
-			return
+		if p != "" && p != "index.html" {
+			if _, err := fsys.Open(p); err == nil {
+				// Serve the file directly
+				fileServer.ServeHTTP(w, r)
+				return
+			}
 		}
 		// Fallback – serve index.html for unknown paths so React Router works
 		data, err := fs.ReadFile(fsys, "index.html")
@@ -39,6 +44,25 @@ func (s *Server) appHandler() http.Handler {
 			}
 			return
 		}
+		data = injectAllowedVerificationHosts(data, platform.AllowedVerificationHosts())
 		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
 	})
+}
+
+func injectAllowedVerificationHosts(html []byte, hosts []string) []byte {
+	idx := bytes.Index(html, []byte("</head>"))
+	if idx < 0 {
+		return html
+	}
+	encoded, err := json.Marshal(hosts)
+	if err != nil {
+		return html
+	}
+	snippet := append([]byte("<script>window.__SUSAN_ALLOWED_VERIFICATION_HOSTS__ = "), encoded...)
+	snippet = append(snippet, []byte(";</script>\n")...)
+	out := make([]byte, 0, len(html)+len(snippet))
+	out = append(out, html[:idx]...)
+	out = append(out, snippet...)
+	out = append(out, html[idx:]...)
+	return out
 }

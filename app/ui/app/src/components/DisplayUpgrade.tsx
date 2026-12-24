@@ -1,6 +1,5 @@
 import type { ErrorEvent } from "@/gotypes";
 import { Display, type DisplayAction } from "@/components/ui/display";
-import { SUSAN_DOT_COM } from "@/lib/config";
 
 interface DisplayUpgradeProps {
   error: ErrorEvent | null;
@@ -8,7 +7,7 @@ interface DisplayUpgradeProps {
   className?: string;
   message?: string;
   label?: string;
-  href?: string;
+  href: string;
 }
 
 export const DisplayUpgrade = ({
@@ -17,7 +16,7 @@ export const DisplayUpgrade = ({
   className,
   message,
   label = "Upgrade",
-  href = `${SUSAN_DOT_COM.replace(/\/$/, "")}/account/billing`,
+  href,
 }: DisplayUpgradeProps) => {
   if (!error || error.code !== "usage_limit_upgrade") return null;
 

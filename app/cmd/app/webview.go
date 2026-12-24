@@ -23,6 +23,7 @@ import (
 	"github.com/ollama/ollama/app/dialog"
 	"github.com/ollama/ollama/app/store"
 	"github.com/ollama/ollama/app/webview"
+	"github.com/ollama/ollama/auth/platform"
 )
 
 const (
@@ -224,6 +225,12 @@ func (w *Webview) Run(path string) unsafe.Pointer {
 			if !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
 				slog.Warn("refusing to open non-http(s) URL", "url", raw)
 				return
+			}
+			if isLoginVerificationURL(raw) {
+				if err := platform.ValidateVerificationURL(raw); err != nil {
+					slog.Warn("refusing to open login verification URL", "error", err)
+					return
+				}
 			}
 			openInBrowser(raw)
 		})

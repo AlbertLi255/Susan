@@ -2311,8 +2311,10 @@ func (s *Server) GenerateRoutes() (http.Handler, error) {
 	r := gin.Default()
 	r.HandleMethodNotAllowed = true
 	r.Use(
+		accountCORSWrapMiddleware(),
 		cors.New(corsConfig),
 		allowedHostsMiddleware(s.addr),
+		accountLocalAuthMiddleware(),
 	)
 
 	// General
@@ -2402,6 +2404,12 @@ func (s *Server) ModelRecommendationsExperimentalHandler(c *gin.Context) {
 func Serve(ln net.Listener) error {
 	slog.SetDefault(logutil.NewLogger(os.Stderr, envconfig.LogLevel()))
 	slog.Info("server config", "env", envconfig.Values())
+	if err := platform.EnsurePrivateKey(); err != nil {
+		return err
+	}
+	if _, err := platform.EnsureDaemonToken(); err != nil {
+		return err
+	}
 	cloudDisabled, _ := internalcloud.Status()
 	slog.Info(fmt.Sprintf("Susan cloud disabled: %t", cloudDisabled))
 

@@ -61,10 +61,10 @@ func LoadCredentials() (*Credentials, error) {
 	if runtime.GOOS != "windows" {
 		if perm := info.Mode().Perm(); perm&0o077 != 0 {
 			slog.Warn("credentials file is accessible by others, tightening permissions", "path", path, "permissions", fmt.Sprintf("%04o", perm))
-			if err := os.Chmod(path, 0o600); err != nil {
-				return nil, fmt.Errorf("could not tighten credentials file permissions: %w", err)
-			}
 		}
+	}
+	if err := EnsurePrivateFile(path); err != nil {
+		return nil, fmt.Errorf("could not tighten credentials file permissions: %w", err)
 	}
 
 	data, err := os.ReadFile(path)
@@ -102,6 +102,9 @@ func SaveCredentials(cred *Credentials) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("creating credentials directory: %w", err)
 	}
+	if err := EnsurePrivateDir(dir); err != nil {
+		return fmt.Errorf("could not secure credentials directory: %w", err)
+	}
 
 	data, err := json.MarshalIndent(cred, "", "  ")
 	if err != nil {
@@ -129,14 +132,10 @@ func SaveCredentials(cred *Credentials) error {
 		return err
 	}
 
-	// Harden before publishing the name. Failures are best effort: log and
-	// continue on Windows, the platform-specific implementation decides.
-	if err := hardenCredentialsFile(tmpName); err != nil {
-		if runtime.GOOS == "windows" {
-			slog.Warn("could not apply protected DACL to credentials file", "path", path, "error", err)
-		} else {
-			return fmt.Errorf("could not secure credentials file: %w", err)
-		}
+	// Harden before publishing the name. A DACL or chmod failure must not
+	// leave usable credentials on disk.
+	if err := hardenPrivateFileFn(tmpName); err != nil {
+		return fmt.Errorf("could not secure credentials file: %w", err)
 	}
 
 	if err := os.Rename(tmpName, path); err != nil {
