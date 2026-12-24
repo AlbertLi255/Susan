@@ -134,11 +134,8 @@ export async function fetchUser(): Promise<User | null> {
 export async function fetchConnectUrl(): Promise<string> {
   const status = await startDeviceSignin();
   const raw = status.verification_uri_complete || status.verification_uri;
-  if (!raw) {
-    throw new Error("Failed to fetch connect URL");
-  }
-  if (!isAllowedLoginVerificationUrl(raw)) {
-    throw new Error("Failed to fetch connect URL");
+  if (!raw || !isAllowedLoginVerificationUrl(raw)) {
+    throw new Error(status.error || "Failed to fetch connect URL");
   }
   return withLaunchParam(raw);
 }
@@ -157,13 +154,15 @@ export async function disconnectUser(): Promise<void> {
   }
 }
 
-export type DeviceSigninState =
-  | "idle"
-  | "pending"
-  | "authorized"
-  | "denied"
-  | "expired"
-  | "failed";
+const deviceSigninStates = [
+  "idle",
+  "pending",
+  "authorized",
+  "denied",
+  "expired",
+  "failed",
+] as const;
+export type DeviceSigninState = (typeof deviceSigninStates)[number];
 
 export interface DeviceSigninStatus {
   state: DeviceSigninState;
@@ -215,26 +214,38 @@ export function withLaunchParam(url: string): string {
   }
 }
 
-function tagDesktopLink(status: DeviceSigninStatus): DeviceSigninStatus {
-  const loginURL = status.verification_uri_complete || status.verification_uri;
-  if (loginURL && !isAllowedLoginVerificationUrl(loginURL)) {
+function tagDesktopLink(
+  status: DeviceSigninStatus | null | undefined,
+): DeviceSigninStatus {
+  if (!status || !deviceSigninStates.includes(status.state)) {
+    throw new Error("Invalid device sign-in response");
+  }
+  const { verification_uri, verification_uri_complete } = status;
+  if (
+    [verification_uri, verification_uri_complete].some(
+      (url) =>
+        url != null &&
+        url !== "" &&
+        (typeof url !== "string" || !isAllowedLoginVerificationUrl(url)),
+    )
+  ) {
     return {
       ...status,
       verification_uri: undefined,
       verification_uri_complete: undefined,
-      state: status.state === "pending" ? "failed" : status.state,
-      error: status.error || "Sign-in link host is not allowed",
+      state: "failed",
+      error: "Sign-in link host is not allowed",
     };
   }
-  if (status.verification_uri_complete) {
-    return {
-      ...status,
-      verification_uri_complete: withLaunchParam(
-        status.verification_uri_complete,
-      ),
-    };
-  }
-  return status;
+  return {
+    ...status,
+    ...(verification_uri && {
+      verification_uri: withLaunchParam(verification_uri),
+    }),
+    ...(verification_uri_complete && {
+      verification_uri_complete: withLaunchParam(verification_uri_complete),
+    }),
+  };
 }
 
 // startDeviceSignin asks the local daemon to start (or reuse) a device flow.
@@ -254,7 +265,7 @@ export async function startDeviceSignin(
     throw new Error(data || `Failed to start sign-in: ${response.status}`);
   }
 
-  return tagDesktopLink((await response.json()) as DeviceSigninStatus);
+  return tagDesktopLink(await response.json());
 }
 
 // getDeviceSigninStatus polls the local daemon's device flow status.
@@ -263,7 +274,7 @@ export async function getDeviceSigninStatus(): Promise<DeviceSigninStatus> {
   if (!response.ok) {
     throw new Error(`Failed to get sign-in status: ${response.status}`);
   }
-  return tagDesktopLink((await response.json()) as DeviceSigninStatus);
+  return tagDesktopLink(await response.json());
 }
 
 export async function getChats(): Promise<ChatsResponse> {

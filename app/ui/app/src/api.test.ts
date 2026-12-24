@@ -10,8 +10,10 @@ import {
   getClaudeDesktopAvailableModels,
   getClaudeDesktopModelsSettings,
   getCodexDesktopModelsSettings,
+  getDeviceSigninStatus,
   getIntegrationStatuses,
   isAllowedLoginVerificationUrl,
+  startDeviceSignin,
   withLaunchParam,
 } from "./api";
 
@@ -77,6 +79,76 @@ describe("fetchConnectUrl", () => {
       "http://127.0.0.1:3001/api/signin/device",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it.each([null, {}, { state: "unknown" }])(
+    "rejects a malformed device sign-in response (%j)",
+    async (body) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+      await expect(fetchConnectUrl()).rejects.toThrow(
+        "Invalid device sign-in response",
+      );
+    },
+  );
+
+  it("reports a missing verification link", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response('{"state":"pending"}')),
+    );
+    await expect(fetchConnectUrl()).rejects.toThrow(
+      "Failed to fetch connect URL",
+    );
+  });
+});
+
+describe("device sign-in verification links", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["authorized", "denied", "pending"])(
+    "strips both URLs and reports a security error for %s",
+    async (state) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              state,
+              verification_uri: "https://evil.example/device",
+              verification_uri_complete:
+                "http://localhost:3000/device?user_code=test",
+              error: "Previous status message",
+            }),
+          ),
+        ),
+      );
+      await expect(getDeviceSigninStatus()).resolves.toMatchObject({
+        state: "failed",
+        verification_uri: undefined,
+        verification_uri_complete: undefined,
+        error: "Sign-in link host is not allowed",
+      });
+    },
+  );
+
+  it("tags an allowed base verification URL for Desktop", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            '{"state":"pending","verification_uri":"http://localhost:3000/device"}',
+          ),
+        ),
+    );
+    await expect(startDeviceSignin()).resolves.toMatchObject({
+      state: "pending",
+      verification_uri: "http://localhost:3000/device?launch=true",
+    });
   });
 });
 

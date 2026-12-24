@@ -35,16 +35,26 @@ export const DisplayLogin = ({
 
   const handleSignIn = async () => {
     setSignInError(null);
-    const initial = await deviceSignin.begin();
-    if (initial?.verification_uri_complete) {
-      const url = initial.verification_uri_complete;
+    try {
+      const initial = await deviceSignin.begin();
+      if (!initial) return; // The hook exposes the failure through its error state.
+
+      const url = initial.verification_uri_complete || initial.verification_uri;
+      if (!url) {
+        if (initial.state === "pending") {
+          setSignInError("No sign-in link was returned. Please try again.");
+        }
+        return;
+      }
       if (!isAllowedLoginVerificationUrl(url)) {
         deviceSignin.reset();
         setSignInError("Sign-in link host is not allowed");
         return;
       }
-      if (window.openURL) void window.openURL(url);
+      if (window.openURL) await window.openURL(url);
       else window.open(url, "_blank");
+    } catch {
+      setSignInError("Unable to start sign in. Please try again.");
     }
   };
 
@@ -54,6 +64,7 @@ export const DisplayLogin = ({
   };
 
   const state = deviceSignin.status?.state;
+  const actionError = signInError || deviceSignin.error;
 
   return (
     <Display
@@ -71,9 +82,9 @@ export const DisplayLogin = ({
           in your browser.
         </p>
       )}
-      {signInError && (
+      {actionError && (
         <p role="alert" className="mt-2 text-sm text-red-600">
-          {signInError}
+          {actionError}
         </p>
       )}
       {state === "denied" && (

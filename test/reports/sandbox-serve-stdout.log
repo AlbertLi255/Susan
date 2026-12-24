@@ -1,0 +1,73 @@
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] HEAD   /                         --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.func1 (7 handlers)
+[GIN-debug] GET    /                         --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.func2 (7 handlers)
+[GIN-debug] HEAD   /api/version              --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.func3 (7 handlers)
+[GIN-debug] GET    /api/version              --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.func4 (7 handlers)
+[GIN-debug] GET    /api/status               --> github.com/ollama/ollama/server.(*Server).StatusHandler-fm (7 handlers)
+[GIN-debug] GET    /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] POST   /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] PUT    /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] PATCH  /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] HEAD   /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] OPTIONS /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] DELETE /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] CONNECT /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] TRACE  /api/codex/*path          --> github.com/ollama/ollama/server.(*Server).GenerateRoutes.WrapH.func8 (7 handlers)
+[GIN-debug] POST   /api/pull                 --> github.com/ollama/ollama/server.(*Server).PullHandler-fm (7 handlers)
+[GIN-debug] POST   /api/push                 --> github.com/ollama/ollama/server.(*Server).PushHandler-fm (7 handlers)
+[GIN-debug] HEAD   /api/tags                 --> github.com/ollama/ollama/server.(*Server).ListHandler-fm (7 handlers)
+[GIN-debug] GET    /api/tags                 --> github.com/ollama/ollama/server.(*Server).ListHandler-fm (7 handlers)
+[GIN-debug] POST   /api/show                 --> github.com/ollama/ollama/server.(*Server).ShowHandler-fm (7 handlers)
+[GIN-debug] DELETE /api/delete               --> github.com/ollama/ollama/server.(*Server).DeleteHandler-fm (7 handlers)
+[GIN-debug] POST   /api/me                   --> github.com/ollama/ollama/server.(*Server).WhoamiHandler-fm (7 handlers)
+[GIN-debug] GET    /api/balance              --> github.com/ollama/ollama/server.(*Server).BalanceHandler-fm (7 handlers)
+[GIN-debug] GET    /api/usage                --> github.com/ollama/ollama/server.(*Server).UsageHandler-fm (7 handlers)
+[GIN-debug] POST   /api/signout              --> github.com/ollama/ollama/server.(*Server).SignoutHandler-fm (7 handlers)
+[GIN-debug] DELETE /api/user/keys/:encodedKey --> github.com/ollama/ollama/server.(*Server).SignoutHandler-fm (7 handlers)
+[GIN-debug] POST   /api/signin/device        --> github.com/ollama/ollama/server.(*Server).StartSigninDeviceHandler-fm (7 handlers)
+[GIN-debug] GET    /api/signin/device        --> github.com/ollama/ollama/server.(*Server).SigninDeviceStatusHandler-fm (7 handlers)
+[GIN-debug] POST   /api/create               --> github.com/ollama/ollama/server.(*Server).CreateHandler-fm (7 handlers)
+[GIN-debug] POST   /api/blobs/:digest        --> github.com/ollama/ollama/server.(*Server).CreateBlobHandler-fm (7 handlers)
+[GIN-debug] HEAD   /api/blobs/:digest        --> github.com/ollama/ollama/server.(*Server).HeadBlobHandler-fm (7 handlers)
+[GIN-debug] POST   /api/copy                 --> github.com/ollama/ollama/server.(*Server).CopyHandler-fm (7 handlers)
+[GIN-debug] POST   /api/experimental/web_search --> github.com/ollama/ollama/server.(*Server).WebSearchExperimentalHandler-fm (7 handlers)
+[GIN-debug] POST   /api/experimental/web_fetch --> github.com/ollama/ollama/server.(*Server).WebFetchExperimentalHandler-fm (7 handlers)
+[GIN-debug] GET    /api/experimental/model-recommendations --> github.com/ollama/ollama/server.(*Server).ModelRecommendationsExperimentalHandler-fm (7 handlers)
+[GIN-debug] GET    /api/ps                   --> github.com/ollama/ollama/server.(*Server).PsHandler-fm (7 handlers)
+[GIN-debug] POST   /api/generate             --> github.com/ollama/ollama/server.(*Server).GenerateHandler-fm (7 handlers)
+[GIN-debug] POST   /api/chat                 --> github.com/ollama/ollama/server.(*Server).ChatHandler-fm (7 handlers)
+[GIN-debug] POST   /api/embed                --> github.com/ollama/ollama/server.(*Server).EmbedHandler-fm (7 handlers)
+[GIN-debug] POST   /api/embeddings           --> github.com/ollama/ollama/server.(*Server).EmbeddingsHandler-fm (7 handlers)
+[GIN-debug] POST   /v1/systemone             --> github.com/ollama/ollama/server.(*Server).SystemOneHandler-fm (7 handlers)
+[GIN-debug] POST   /v1/chat/completions      --> github.com/ollama/ollama/server.(*Server).ChatHandler-fm (9 handlers)
+[GIN-debug] POST   /v1/completions           --> github.com/ollama/ollama/server.(*Server).GenerateHandler-fm (9 handlers)
+[GIN-debug] POST   /v1/embeddings            --> github.com/ollama/ollama/server.(*Server).EmbedHandler-fm (9 handlers)
+[GIN-debug] GET    /v1/models                --> github.com/ollama/ollama/server.(*Server).ListHandler-fm (8 handlers)
+[GIN-debug] GET    /v1/models/:model         --> github.com/ollama/ollama/server.(*Server).ShowHandler-fm (9 handlers)
+[GIN-debug] POST   /v1/responses             --> github.com/ollama/ollama/server.(*Server).ChatHandler-fm (10 handlers)
+[GIN-debug] POST   /v1/responses/compact     --> github.com/ollama/ollama/server.(*Server).ResponsesCompactHandler-fm (7 handlers)
+[GIN-debug] POST   /v1/audio/transcriptions  --> github.com/ollama/ollama/server.(*Server).ChatHandler-fm (8 handlers)
+[GIN-debug] POST   /v1/messages              --> github.com/ollama/ollama/server.(*Server).ChatHandler-fm (9 handlers)
+[GIN] 2026/12/23 - 19:02:21 | 200 |            0s |       127.0.0.1 | GET      "/"
+[GIN] 2026/12/23 - 19:03:17 | 200 |   48.0084807s |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:17 | 200 |      8.4902ms |       127.0.0.1 | GET      "/api/ps"
+[GIN] 2026/12/23 - 19:03:18 | 200 |    1.0723693s |       127.0.0.1 | POST     "/api/chat"
+[GIN] 2026/12/23 - 19:03:19 | 200 |    1.0978131s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/12/23 - 19:03:20 | 502 |    1.3051303s |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:32 | 200 |     467.386ms |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:32 | 502 |    137.9617ms |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:32 | 502 |     13.2774ms |       127.0.0.1 | POST     "/api/show"
+[GIN] 2026/12/23 - 19:03:32 | 501 |     28.7364ms |       127.0.0.1 | POST     "/api/embed"
+[GIN] 2026/12/23 - 19:03:32 | 200 |            0s |       127.0.0.1 | HEAD     "/"
+[GIN] 2026/12/23 - 19:03:32 | 200 |    185.5585ms |       127.0.0.1 | POST     "/api/show"
+[GIN] 2026/12/23 - 19:03:33 | 200 |    365.7423ms |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:42 | 502 |    349.2919ms |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/23 - 19:03:55 | 502 |    676.4094ms |       127.0.0.1 | POST     "/api/generate"
+[GIN] 2026/12/24 - 15:38:54 | 200 |            0s |       127.0.0.1 | GET      "/"
+[GIN] 2026/12/24 - 15:39:29 | 200 |            0s |       127.0.0.1 | GET      "/"
+[GIN] 2026/12/24 - 15:53:44 | 200 |            0s |       127.0.0.1 | GET      "/"
