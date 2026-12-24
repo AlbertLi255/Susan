@@ -718,13 +718,13 @@ Chat features in this repo:
 - Web search toggle appears when the model has tools capability and cloud is on. The desktop process then runs a tool loop: `web_search` / `web_fetch` for ordinary models, or `browser.search` / `browser.open` / `browser.find` when the model name starts with `gpt-oss`. Those browser tools fetch and crawl; they do not drive a real OS browser.
 - Thinking toggle; gpt-oss uses Low / Medium / High. File upload default max is 10 MB. Citations, streaming, cancel, download progress, and a stale-model Update prompt are present.
 - Unsigned cloud chat shows `Cloud models require a Susan account`. Unsigned web search shows `Web search requires a Susan account`. Usage-limit errors show the upgrade bar in section 5.2.
-- Settings Sign in uses Device Flow. Signed-in Settings shows Upgrade to `/pricing` for a free plan, Manage to `/account/usage`, and Sign out with `revoke: true`.
+- Settings Sign in uses Device Flow. Signed-in Settings shows Upgrade to `/account/upgradeplan` for a free plan, Manage to `/account/usage`, and Sign out with `revoke: true`.
 
 - 模型选择器把本地 `/api/tags` 与推荐里的 `:cloud` 项合并（第 5.6 节）。云关闭时隐藏云端模型。
 - 模型具备 tools 能力且云开启时出现网页搜索开关。随后桌面进程跑工具循环：普通模型用 `web_search` / `web_fetch`；模型名以 `gpt-oss` 开头时用 `browser.search` / `browser.open` / `browser.find`。这些 browser 工具做的是抓取和爬取，不驱动真实操作系统浏览器。
 - 思考开关；gpt-oss 使用 Low / Medium / High。文件上传默认上限 10 MB。引用、流式输出、取消、下载进度，以及模型有新版本时的 Update 提示都在。
 - 未登录使用云端对话时显示 `Cloud models require a Susan account`。未登录使用网页搜索时显示 `Web search requires a Susan account`。额度错误显示第 5.2 节的升级条。
-- 设置页 Sign in 走 Device Flow。已登录时，免费套餐显示 Upgrade 到 `/pricing`，Manage 到 `/account/usage`，Sign out 带 `revoke: true`。
+- 设置页 Sign in 走 Device Flow。已登录时，免费套餐显示 Upgrade 到 `/account/upgradeplan`，Manage 到 `/account/usage`，Sign out 带 `revoke: true`。
 
 When `window.SUSAN_TOOLS` is true, Settings also shows Enable Agent Mode and Enable Tools Mode. Those switches are stored. The current chat tool loop keys off the request `web_search` flag, not those switches.
 
